@@ -1,0 +1,6 @@
+{
+  "name": "Particle Life Simulator",
+  "description": "A modularized React implementation of a Particle Life simulation using canvas and Tailwind CSS.",
+  "version": "1.4.3",
+  "build": 14300
+}
