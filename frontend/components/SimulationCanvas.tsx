@@ -42,6 +42,108 @@ const ENABLE_MONITORING_HUD = false;
 
 const getColorHue = (colorIndex: number) => (colorIndex * 67) % 360;
 
+// Warm (지렁이 몬스터) 타입 및 렌더러
+type Warm = {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  health: number; // 초기 10
+  eaten: { x: number; y: number; color?: number }[];
+  glows?: { color: number; progress: number; life?: number }[];
+  path: { x: number; y: number }[];
+  pulse?: number;
+};
+
+function drawWarm(ctx: CanvasRenderingContext2D, w: Warm) {
+  if (!w.path || w.path.length < 2) return;
+  const now = performance.now();
+  const pulse = 0.7 + 0.3 * Math.sin((w.pulse || 0) + now * 0.004);
+  // render entire warm with reduced overall opacity (10%)
+  ctx.save();
+  ctx.globalAlpha = 1.0;
+
+  // body glow segments
+  for (let i = w.path.length - 1; i >= 0; i--) {
+    const p = w.path[i];
+    const t = 1 - i / Math.max(1, w.path.length - 1);
+    const r = (3 + 12 * t) * 0.5; // trail radius reduced to half
+    ctx.beginPath();
+    // reduce glow alpha so body shape is clearer
+    // reduce glow alpha and blur for clearer silhouette
+    ctx.fillStyle = `rgba(255,220,140,${0.035 * pulse + 0.005 * t})`;
+    ctx.shadowBlur = 2 * t * pulse;
+    ctx.shadowColor = 'rgba(255,200,120,0.35)';
+    ctx.arc(p.x, p.y, r, 0, PI2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // draw moving glow pixels from eaten particles (head -> tail)
+  if (w.glows && w.glows.length && w.path.length > 1) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let gi = 0; gi < w.glows.length; gi++) {
+      const g = w.glows[gi];
+      const t = Math.max(0, Math.min(1, g.progress));
+      const len = w.path.length;
+      const idxF = t * (len - 1);
+      const i0 = Math.floor(idxF);
+      const i1 = Math.min(i0 + 1, len - 1);
+      const frac = idxF - i0;
+      const p0 = w.path[i0];
+      const p1 = w.path[i1];
+      const gx = p0.x + (p1.x - p0.x) * frac;
+      const gy = p0.y + (p1.y - p0.y) * frac;
+      const color = COLORS[g.color] || '#ffffff';
+      const alpha = 0.9 * (1 - t);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.shadowBlur = 8 * (1 - t);
+      ctx.shadowColor = color;
+      ctx.beginPath(); ctx.arc(gx, gy, 4, 0, PI2); ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1.0;
+  }
+
+  // head (membrane + two eyes)
+  const head = w.path[0];
+  const next = w.path[1] || head;
+  const ang = Math.atan2(head.y - next.y, head.x - next.x);
+  ctx.save();
+  ctx.translate(head.x, head.y);
+  ctx.rotate(ang);
+  ctx.beginPath();
+  // reduce head glow to make outline clearer
+  ctx.fillStyle = `rgba(255,230,180,${0.6 * pulse})`;
+  // smaller head for more "bug-like" silhouette
+  ctx.ellipse(0, 0, 10, 7, 0, 0, PI2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  // place eyes forward at ±45° relative to head forward direction
+  const eyeAngle = Math.PI / 4; // 45 degrees
+  const eyeDist = 9;
+  const ex1 = Math.cos(eyeAngle) * eyeDist;
+  const ey1 = -Math.sin(eyeAngle) * eyeDist;
+  const ex2 = Math.cos(eyeAngle) * eyeDist;
+  const ey2 = Math.sin(eyeAngle) * eyeDist;
+  ctx.beginPath(); ctx.fillStyle = 'white'; ctx.arc(ex1, ey1, 3.2, 0, PI2); ctx.fill();
+  ctx.beginPath(); ctx.fillStyle = 'white'; ctx.arc(ex2, ey2, 3.2, 0, PI2); ctx.fill();
+  // pupils slightly offset forward to emphasize forward gaze
+  ctx.beginPath(); ctx.fillStyle = 'black'; ctx.arc(ex1 + 1.6, ey1 + 0.6, 1.3, 0, PI2); ctx.fill();
+  ctx.beginPath(); ctx.fillStyle = 'black'; ctx.arc(ex2 + 1.6, ey2 - 0.2, 1.3, 0, PI2); ctx.fill();
+  ctx.restore();
+
+  // health bar
+  const bw = 34, bh = 5;
+  ctx.beginPath(); ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(head.x - bw/2 -1, head.y - 34 -1, bw+2, bh+2);
+  ctx.beginPath(); ctx.fillStyle = `rgba(${220 - 16 * w.health}, ${40 + 18 * w.health}, 60, 1)`; ctx.fillRect(head.x - bw/2, head.y - 34, bw * Math.max(0, Math.min(1, w.health / 10)), bh);
+  ctx.restore();
+}
+
 export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
   config,
   resetTrigger,
@@ -62,6 +164,8 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const requestRef = useRef<number>();
+  const warmsRef = useRef<Warm[]>([]);
+  const warmCandidateSinceRef = useRef<number | null>(null);
   
   // Mutable state for the simulation loop
   const particlesRef = useRef<Particle[]>([]);
@@ -126,6 +230,28 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
       y: viewStateRef.current.y + viewportHeight / (2 * viewStateRef.current.zoom),
     };
   }, []);
+
+  // Manual spawn helper for testing (spawns at camera center or given coords)
+  const spawnWarm = useCallback((sx?: number, sy?: number) => {
+    const center = sx !== undefined && sy !== undefined ? { x: sx, y: sy } : getCameraFocusPoint();
+    const eatRadiusSq = 120 * 120;
+    const eaten: {x:number;y:number;color?:number}[] = [];
+    // remove nearby particles into eaten list
+    const particles = particlesRef.current;
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      const dx = p.x - center.x;
+      const dy = p.y - center.y;
+      if (dx*dx + dy*dy <= eatRadiusSq) {
+          eaten.push({ x: p.x, y: p.y, color: p.color });
+        particles.splice(i, 1);
+      }
+    }
+    const path: {x:number;y:number}[] = [];
+    for (let i = 0; i < 80; i++) path.push({ x: center.x - i*8, y: center.y + Math.sin(i*0.4)*6 });
+    const warm: Warm = { id: Date.now(), x: center.x, y: center.y, vx:0, vy:0, health:10, eaten, path, pulse: 0, glows: [] };
+    warmsRef.current.push(warm);
+  }, [getCameraFocusPoint]);
 
   const clampViewState = useCallback((next: { x: number; y: number; zoom: number }) => {
     const canvasWidth = dimensionsRef.current.width || window.innerWidth;
@@ -535,6 +661,46 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
       p1.clusterSize = Math.min(neighborCount, config.maxBondSize);
     }
 
+    // --- Large cluster -> possible Warm mutation ---
+    // check max cluster size this tick
+    let maxCluster = 0;
+    let cx = 0, cy = 0, cc = 0;
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      if ((p.clusterSize || 0) >= 1000) {
+        maxCluster = Math.max(maxCluster, p.clusterSize || 0);
+        cx += p.x; cy += p.y; cc++;
+      }
+    }
+    if (maxCluster >= 1000 && cc > 0) {
+      const nowT = performance.now();
+      if (!warmCandidateSinceRef.current) warmCandidateSinceRef.current = nowT;
+      else if (nowT - warmCandidateSinceRef.current >= 60_000) {
+        // sustained 1 minute -> low chance to mutate
+        if (Math.random() < 0.0002) {
+          const spawnX = cx / cc;
+          const spawnY = cy / cc;
+          // remove cluster particles and collect eaten list
+          const eaten: {x:number;y:number;color?:number}[] = [];
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            if ((p.clusterSize || 0) >= 1000) {
+              eaten.push({ x: p.x, y: p.y, color: p.color });
+              particles.splice(i, 1);
+            }
+          }
+          // spawn Warm
+          const pathInit: {x:number;y:number}[] = [];
+          for (let i = 0; i < 80; i++) pathInit.push({ x: spawnX - i*8, y: spawnY + Math.sin(i*0.4)*6 });
+          const warm: Warm = { id: Date.now(), x: spawnX, y: spawnY, vx:0, vy:0, health:10, eaten, path: pathInit, pulse: 0, glows: [] };
+          warmsRef.current.push(warm);
+        }
+        warmCandidateSinceRef.current = null;
+      }
+    } else {
+      warmCandidateSinceRef.current = null;
+    }
+
     // --- Pass 2: Forces & Update ---
     const grabbedSet = new Set(grabbedParticlesRef.current.map(g => g.p));
 
@@ -704,6 +870,139 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
       }
     }
 
+    // --- Warm movement & eating ---
+    const warms = warmsRef.current;
+    if (warms && warms.length > 0) {
+      const searchRadius = 140;
+      const searchRadiusSq = searchRadius * searchRadius;
+      for (let wi = warms.length - 1; wi >= 0; wi--) {
+        const w = warms[wi];
+        // find best-scoring particle favoring larger clusters (score = clusterSize^power / (distance^2 + bias))
+        let targetIndex = -1;
+        let bestScore = 0;
+        let bestDistSq = Infinity;
+        for (let pi = 0; pi < particles.length; pi++) {
+          const p = particles[pi];
+          const dx = p.x - w.x;
+          const dy = p.y - w.y;
+          const dSq = dx*dx + dy*dy;
+          if (dSq > searchRadiusSq) continue;
+          const clusterSize = Math.max(1, p.clusterSize || 1);
+          // favor cluster size strongly (exponent) but penalize distance
+          const score = Math.pow(clusterSize, 1.25) / (dSq + 20);
+          if (score > bestScore) {
+            bestScore = score;
+            bestDistSq = dSq;
+            targetIndex = pi;
+          }
+        }
+
+        if (targetIndex !== -1) {
+          const p = particles[targetIndex];
+          const d = Math.sqrt(bestDistSq) || 0.0001;
+          // strength scales with cluster size but with diminishing returns
+          const strength = Math.max(0.4, Math.min(4.0, Math.pow((p.clusterSize || 1), 0.7)));
+          const speedMax = 2; // px/s cap (user requested)
+
+          // Desired velocity towards target (aim for speedMax)
+          const dirX = (p.x - w.x) / d;
+          const dirY = (p.y - w.y) / d;
+          const desiredVX = dirX * speedMax;
+          const desiredVY = dirY * speedMax;
+
+          // Steering = desired - current; limit sudden turns
+          let steerX = desiredVX - w.vx;
+          let steerY = desiredVY - w.vy;
+          const steerMag = Math.hypot(steerX, steerY) || 0.0001;
+          const maxSteer = 0.6; // lower -> tighter turn radius (can't change direction quickly)
+          if (steerMag > maxSteer) {
+            steerX = (steerX / steerMag) * maxSteer;
+            steerY = (steerY / steerMag) * maxSteer;
+          }
+          // apply steer gradually (small factor gives inertia)
+          const steerFactor = 0.16 * Math.min(1, strength / 1.5) * timeScale;
+          w.vx += steerX * steerFactor;
+          w.vy += steerY * steerFactor;
+
+          // add additional pull for large clusters
+          if ((p.clusterSize || 0) >= clusterThreshold) {
+            w.vx += dirX * 0.18 * strength * timeScale;
+            w.vy += dirY * 0.18 * strength * timeScale;
+          }
+
+          // Apply lateral damping to create sliding/inertia while turning
+          const forward = w.vx * dirX + w.vy * dirY;
+          const lateralX = w.vx - forward * dirX;
+          const lateralY = w.vy - forward * dirY;
+          const lateralDamping = 0.9; // closer to 1 -> more slip
+          w.vx = forward * dirX + lateralX * lateralDamping;
+          w.vy = forward * dirY + lateralY * lateralDamping;
+
+          // cap speed
+          const sp = Math.hypot(w.vx, w.vy);
+          if (sp > speedMax) { w.vx = (w.vx/sp)*speedMax; w.vy = (w.vy/sp)*speedMax; }
+
+          // eat if very close
+          if (bestDistSq < 9*9) {
+            w.eaten.push({ x: p.x, y: p.y, color: p.color });
+            particles[targetIndex].dead = true;
+            w.glows = w.glows || [];
+            w.glows.push({ color: p.color, progress: 0, life: 1 });
+            // small burst instead of large multiplier
+            w.vx *= 1.06; w.vy *= 1.06;
+          }
+        } else {
+          // gentle wandering jitter
+          w.vx += (Math.random()-0.5)*1.2*timeScale; w.vy += (Math.random()-0.5)*1.2*timeScale;
+        }
+
+        // integrate
+        w.x += w.vx * timeScale; w.y += w.vy * timeScale;
+        // apply damping to keep speeds controlled
+        w.vx *= 0.88; w.vy *= 0.88;
+        if (w.x < 0) w.x += worldWidth; else if (w.x >= worldWidth) w.x -= worldWidth;
+        if (w.y < 0) w.y += worldHeight; else if (w.y >= worldHeight) w.y -= worldHeight;
+
+        // update path
+        w.path.unshift({ x: w.x, y: w.y });
+        if (w.path.length > 240) w.path.length = 240;
+        w.pulse = (w.pulse || 0) + 0.02;
+
+        // update moving glows (advance from head -> tail)
+        if (w.glows && w.glows.length) {
+          for (let gi = w.glows.length - 1; gi >= 0; gi--) {
+            const g = w.glows[gi];
+            g.progress += 0.03 * (1 + timeScale * 0.2);
+            g.life = (g.life ?? 1) - 0.01 * (1 + timeScale * 0.2);
+            if (g.progress > 1 || (g.life !== undefined && g.life <= 0)) {
+              w.glows.splice(gi, 1);
+            }
+          }
+        }
+
+        // death/explode handling
+        if (w.health <= 0) {
+          // release eaten particles
+          const releaseCount = 500;
+          for (let r = 0; r < releaseCount; r++) {
+            const angle = Math.random()*PI2;
+            const dist = Math.random()*140;
+            particles.push({
+              x: w.x + Math.cos(angle)*dist,
+              y: w.y + Math.sin(angle)*dist,
+              vx: (Math.random()-0.5)*240,
+              vy: (Math.random()-0.5)*240,
+              color: Math.floor(Math.random()*COLORS.length),
+              clusterSize: 0,
+              energy: 40,
+              dead: false
+            });
+          }
+          warms.splice(wi,1);
+        }
+      }
+    }
+
     // --- Cleanup Dead Particles (In-place filtering) ---
     let aliveCount = 0;
     for (let i = 0; i < particles.length; i++) {
@@ -853,6 +1152,12 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
     ctx.strokeRect(1, 1, FIELD_WIDTH - 2, FIELD_HEIGHT - 2);
 
     drawEntities(ctx);
+    // Draw Warms on top of entities
+    try {
+      for (const w of warmsRef.current) drawWarm(ctx, w);
+    } catch (e) {
+      // ignore
+    }
     
     // Draw Bomb Effect Preview
     if (activeToolRef.current === 'bomb' && mouseRef.current.isDown) {
@@ -1107,6 +1412,35 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
         }
         return true;
       });
+
+      // If bomb (eraser) hits Warm head region, damage it
+      for (let wi = warmsRef.current.length - 1; wi >= 0; wi--) {
+        const w = warmsRef.current[wi];
+        const dx = w.x - simPos.x;
+        const dy = w.y - simPos.y;
+        if (dx*dx + dy*dy < 30*30) {
+          w.health -= 1;
+          if (w.health <= 0) {
+            // explode into many particles
+            const release = 500;
+            for (let r = 0; r < release; r++) {
+              const angle = Math.random()*PI2;
+              const dist = Math.random()*200;
+              particlesRef.current.push({
+                x: w.x + Math.cos(angle)*dist,
+                y: w.y + Math.sin(angle)*dist,
+                vx: (Math.random()-0.5)*240,
+                vy: (Math.random()-0.5)*240,
+                color: Math.floor(Math.random()*COLORS.length),
+                clusterSize: 0,
+                energy: 40,
+                dead: false,
+              });
+            }
+            warmsRef.current.splice(wi,1);
+          }
+        }
+      }
     } else if (activeTool === 'hand') {
       const { bondRadius, clusterThreshold } = configRef.current;
       const particles = particlesRef.current;
@@ -1480,6 +1814,17 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
         onLostPointerCapture={handlePointerUp}
         onWheel={handleWheel}
       />
+
+      {/* Warm test spawn button (top-right) */}
+      <div className="absolute top-3 right-3 z-40 pointer-events-auto">
+        <button
+          onClick={() => spawnWarm()}
+          className="px-3 py-1 rounded bg-amber-500 text-white"
+          title="Warm 소환"
+        >
+          Warm 소환
+        </button>
+      </div>
 
       {ENABLE_MINIMAP && !isCameraMode && (
         <div className="absolute bottom-3 right-3 md:bottom-4 md:right-4 z-30 pointer-events-none rounded-xl border border-slate-500/60 bg-slate-900/65 backdrop-blur px-2 py-2 w-36 md:w-44">
