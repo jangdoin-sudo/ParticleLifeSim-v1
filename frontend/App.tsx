@@ -7,7 +7,7 @@ import { BgmPlayer } from './components/BgmPlayer';
 import { OpeningScreen } from './components/OpeningScreen';
 import { AdBanner } from './components/AdBanner';
 import { Container } from './components/Container';
-import { DEFAULT_CONFIG, SIMULATION_ADS } from './constants';
+import { DEFAULT_CONFIG, SIMULATION_ADS, ENABLE_ADS } from './constants';
 import { ContainerItem, Particle, SimulationConfig, ToolType, Snapshot } from './types';
 
 const CACHE_KEYS = {
@@ -95,17 +95,13 @@ const App: React.FC = () => {
   const [injectedParticles, setInjectedParticles] = useState<Particle[]>([]);
   const [injectedParticlesVersion, setInjectedParticlesVersion] = useState(0);
   const [handDragOverlay, setHandDragOverlay] = useState<{ x: number; y: number; dataUrl: string; count: number } | null>(null);
-  const [simulationSpeed, setSimulationSpeed] = useState(1);
+  const [simulationSpeed, setSimulationSpeed] = useState(0.5);
   const [isPaused, setIsPaused] = useState(false);
-
-  const speedOptions = [
-    { label: 'SLOW', value: 0.1 },
-    { label: 'NORMAL', value: 1 },
-    { label: 'FAST', value: 1.1 }
-  ];
 
   // Ad Trigger State
   const [adTrigger, setAdTrigger] = useState(0);
+  const [captureTrigger, setCaptureTrigger] = useState(0);
+  const galleryBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     containerSlotsRef.current = containerSlots;
@@ -114,6 +110,7 @@ const App: React.FC = () => {
   }, [containerSlots]);
 
   const triggerAd = useCallback(() => {
+    if (!ENABLE_ADS) return;
     setAdTrigger(prev => prev + 1);
   }, []);
 
@@ -155,15 +152,42 @@ const App: React.FC = () => {
   }, [isGalleryOpen, isBgmOpen]);
 
   const handleCapture = useCallback((dataUrl: string) => {
-    const newSnapshot: Snapshot = {
-      id: `snap-${Date.now()}`,
-      dataUrl,
-      timestamp: Date.now(),
+    // animate screenshot into gallery button then add snapshot
+    const playCaptureAnimation = (imgDataUrl: string) => {
+      const img = document.createElement('img');
+      img.src = imgDataUrl;
+      img.style.position = 'fixed';
+      img.style.left = '50%';
+      img.style.top = '50%';
+      img.style.transform = 'translate(-50%, -50%)';
+      img.style.width = '640px';
+      img.style.height = 'auto';
+      img.style.zIndex = '9999';
+      img.style.borderRadius = '12px';
+      img.style.boxShadow = '0 10px 30px rgba(2,6,23,0.6)';
+      document.body.appendChild(img);
+
+      const targetRect = galleryBtnRef.current?.getBoundingClientRect() ?? { left: window.innerWidth - 80, top: window.innerHeight - 80, width: 48, height: 48 };
+      const imgRect = img.getBoundingClientRect();
+      const dx = (targetRect.left + targetRect.width / 2) - (imgRect.left + imgRect.width / 2);
+      const dy = (targetRect.top + targetRect.height / 2) - (imgRect.top + imgRect.height / 2);
+      const scale = Math.max(0.08, Math.min(0.18, (targetRect.width / imgRect.width)));
+
+      const anim = img.animate([
+        { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${scale})`, opacity: 0.6 }
+      ], { duration: 750, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+
+      anim.onfinish = () => {
+        document.body.removeChild(img);
+        const newSnapshot: Snapshot = { id: `snap-${Date.now()}`, dataUrl: imgDataUrl, timestamp: Date.now() };
+        setSnapshots((prev) => [newSnapshot, ...prev]);
+        setIsBgmOpen(false);
+        triggerAd();
+      };
     };
-    setSnapshots((prev) => [newSnapshot, ...prev]);
-    setIsGalleryOpen(true);
-    setIsBgmOpen(false);
-    triggerAd();
+
+    playCaptureAnimation(dataUrl);
   }, [triggerAd]);
 
   const handleToggleGallery = useCallback(() => {
@@ -224,7 +248,7 @@ const App: React.FC = () => {
       return true;
     }
 
-    alert('컨테이너가 가득 찼습니다. 빈 칸을 확보해주세요.');
+    alert('The container is full. Please free up a slot.');
     return false;
   }, [triggerAd]);
 
@@ -319,8 +343,10 @@ const App: React.FC = () => {
         config={config} 
         resetTrigger={resetTrigger} 
         activeTool={activeTool}
+        isUiHidden={shouldHideUI}
         onToolComplete={() => setActiveTool('none')}
         onCapture={handleCapture}
+        captureTrigger={captureTrigger}
         onInteract={handleCanvasInteract}
         containerDropZone={containerDropZone}
         containerIconRect={containerIconRect}
@@ -333,34 +359,68 @@ const App: React.FC = () => {
         injectedParticlesVersion={injectedParticlesVersion}
         onHandDragOverlayChange={setHandDragOverlay}
         simulationSpeed={simulationSpeed}
-        isPaused={isPaused}
+        isPaused={isPaused || isGalleryOpen}
       />
 
-      {/* 상단 속도 조절 슬라이더 비활성화
-      <div className={`fixed top-4 left-1/2 -translate-x-1/2 z-[60] ${uiVisibilityClass}`}>
-        <div className="bg-slate-800/80 backdrop-blur-md border border-slate-700 rounded-full p-1.5 flex items-center shadow-2xl relative w-[280px]">
-          <div 
-            className="absolute h-[calc(100%-12px)] top-[6px] bg-blue-600 rounded-full transition-all duration-300 ease-out shadow-lg shadow-blue-900/40"
-            style={{ 
-              width: 'calc(33.33% - 8px)',
-              left: `calc(${(speedOptions.findIndex(s => s.value === simulationSpeed)) * 33.33}% + 4px)`
-            }}
-          />
-          
-          {speedOptions.map((option) => (
-            <button
-              key={option.value}
-              onClick={() => setSimulationSpeed(option.value)}
-              className={`relative flex-1 py-1.5 text-[10px] font-bold transition-colors duration-300 z-10 ${
-                simulationSpeed === option.value ? 'text-white' : 'text-slate-500 hover:text-slate-300'
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
+      {shouldHideUI && isRecording && (
+        <div className="fixed right-0 top-1/2 -translate-y-1/2 z-[60]">
+          <button
+            onClick={() => setActiveTool('none')}
+            className="ml-2 px-2 py-8 rounded-l-lg bg-slate-800/80 border border-slate-700 text-slate-200 hover:bg-slate-700/90 shadow-lg"
+            title="Show UI"
+          >
+            <div className="flex items-center rotate-90 origin-right translate-x-6 -translate-y-2 text-xs font-semibold">UI</div>
+          </button>
         </div>
-      </div>
-      */}
+      )}
+
+      {isCameraActive && (
+        <div className="fixed inset-x-0 bottom-0 z-[70] flex justify-center pb-[max(16px,env(safe-area-inset-bottom))] pointer-events-none">
+          <div className="flex items-center gap-6 rounded-full border border-white/15 bg-black/65 px-6 py-3 shadow-2xl backdrop-blur-md pointer-events-auto">
+            <button
+              ref={galleryBtnRef}
+              onClick={handleToggleGallery}
+              className={`flex h-14 w-14 items-center justify-center rounded-full border transition-colors ${
+                isGalleryOpen
+                  ? 'border-cyan-300 bg-cyan-500/80 text-white'
+                  : 'border-white/25 bg-white/10 text-white hover:bg-white/20'
+              }`}
+              title="Gallery"
+              aria-label="Gallery"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="w-6 h-6">
+                <rect x="3.5" y="5" width="17" height="14" rx="2.2" />
+                <circle cx="8.5" cy="10" r="1.2" fill="currentColor" stroke="none" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5.5 16l4.5-4.5 3.2 3.2 2.6-2.6 2.7 3.9" />
+              </svg>
+            </button>
+            <button
+              onClick={() => setCaptureTrigger((t) => t + 1)}
+              className="flex h-14 w-14 items-center justify-center rounded-full border-4 border-white bg-white/15 text-white shadow-lg transition-transform active:scale-95"
+              title="Take photo"
+              aria-label="Take photo"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="w-7 h-7">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 8.25A2.25 2.25 0 016 6h1.5l1.25-1.75h6.5L16.5 6H18a2.25 2.25 0 012.25 2.25v9A2.25 2.25 0 0118 19.5H6a2.25 2.25 0 01-2.25-2.25v-9z" />
+                <circle cx="12" cy="12.75" r="3.25" />
+              </svg>
+            </button>
+            <button
+              onClick={() => {
+                setIsGalleryOpen(false);
+                setActiveTool('none');
+              }}
+              className="flex h-14 w-14 items-center justify-center rounded-full border border-red-300/50 bg-red-600 text-white shadow-lg transition-colors hover:bg-red-500 active:scale-95"
+              title="Close camera"
+              aria-label="Close camera"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-6 h-6">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M6 18L18 6" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      )}
 
       {handDragOverlay && activeTool === 'hand' && (
         <div
@@ -378,15 +438,19 @@ const App: React.FC = () => {
         </div>
       )}
       
-      <div className={uiVisibilityClass}>
-        <AdBanner ads={SIMULATION_ADS} trigger={adTrigger} />
-      </div>
+      {ENABLE_ADS && (
+        <div className={uiVisibilityClass}>
+          <AdBanner ads={SIMULATION_ADS} trigger={adTrigger} />
+        </div>
+      )}
 
       <div className={uiVisibilityClass}>
         <ControlPanel
           config={config}
           onConfigChange={handleConfigChange}
           onReset={handleReset}
+          simulationSpeed={simulationSpeed}
+          onSimulationSpeedChange={setSimulationSpeed}
           isGalleryOpen={isGalleryOpen}
           isOpen={isSettingsOpen}
           isIntegrated
@@ -414,16 +478,13 @@ const App: React.FC = () => {
         />
       </div>
       
-      {/* 갤러리 메뉴 비활성화
-      <div className={uiVisibilityClass}>
-        <Gallery 
-          snapshots={snapshots}
-          isOpen={isGalleryOpen}
-          onDownload={handleDownloadSnapshot}
-          onDelete={handleDeleteSnapshot}
-        />
-      </div>
-      */}
+      <Gallery
+        snapshots={snapshots}
+        isOpen={isGalleryOpen}
+        onClose={() => setIsGalleryOpen(false)}
+        onDownload={handleDownloadSnapshot}
+        onDelete={handleDeleteSnapshot}
+      />
       
       <div className={uiVisibilityClass}>
         <BgmPlayer isOpen={isBgmOpen} autoPlayInit={true} isSimulationPaused={isPaused} />

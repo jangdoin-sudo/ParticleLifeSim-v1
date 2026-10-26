@@ -33,6 +33,9 @@ export const SIMULATION_ADS: Advertisement[] = [
   { id: 'sim_ad2_expired', imageUrl: 'https://picsum.photos/320/80?random=7', linkUrl: '#', altText: 'Expired Ad', expiryDate: '2020-01-01T00:00:00Z' }
 ];
 
+// 광고 전체 활성화 플래그 (코드에서 true/false로 제어)
+export const ENABLE_ADS = false;
+
 // 오디오 파일 경로 설정
 export const AUDIO_PATHS = {
   SHUTTER_SOUND: './audio/sfx_shutter.mp3',

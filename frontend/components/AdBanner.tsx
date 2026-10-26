@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Advertisement } from '../types';
+import { ENABLE_ADS } from '../constants';
 
 interface AdBannerProps {
   ads: Advertisement[];
@@ -7,6 +8,8 @@ interface AdBannerProps {
 }
 
 export const AdBanner: React.FC<AdBannerProps> = ({ ads, trigger }) => {
+  // Respect global compile-time toggle
+  if (!ENABLE_ADS) return null;
   const [activeAd, setActiveAd] = useState<Advertisement | null>(null);
   const [isVisible, setIsVisible] = useState(false);
   const [adsEnabled, setAdsEnabled] = useState<boolean>(true);
@@ -70,9 +73,9 @@ export const AdBanner: React.FC<AdBannerProps> = ({ ads, trigger }) => {
         <button
           onClick={() => setAdsEnabled(true)}
           className="px-2 py-1 rounded bg-slate-700 text-white text-xs shadow-lg"
-          title="광고 켜기"
+          title="Enable ads"
         >
-          광고 켜기
+          Enable Ads
         </button>
       </div>
     );
@@ -87,18 +90,18 @@ export const AdBanner: React.FC<AdBannerProps> = ({ ads, trigger }) => {
       }`}
     >
       <div className="relative group shadow-2xl rounded-xl overflow-hidden border border-slate-700/50 bg-slate-800/80 backdrop-blur-sm p-1 pointer-events-auto">
-        {/* 닫기 버튼 */}
+        {/* Close button */}
         <button
           onClick={() => setIsVisible(false)}
           className="absolute top-1 right-1 w-6 h-6 bg-black/60 hover:bg-black/90 text-white rounded-full flex items-center justify-center z-10 opacity-0 group-hover:opacity-100 transition-opacity"
-          title="광고 닫기"
+          title="Close ad"
         >
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3 h-3">
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
         
-        {/* 광고 이미지 (GIF 지원) */}
+        {/* Ad image (supports GIF) */}
         <a href={activeAd.linkUrl} target="_blank" rel="noreferrer" className="block">
           <img 
             src={activeAd.imageUrl} 
@@ -112,14 +115,14 @@ export const AdBanner: React.FC<AdBannerProps> = ({ ads, trigger }) => {
           AD
         </div>
 
-        {/* 광고 비활성화 토글 */}
+        {/* Disable ads */}
         <div className="absolute bottom-1 left-2 pointer-events-auto">
           <button
             onClick={() => setAdsEnabled(false)}
             className="text-[10px] px-2 py-0.5 rounded bg-black/40 text-white/70 hover:bg-black/60"
-            title="광고 끄기"
+            title="Disable ads"
           >
-            광고 끄기
+            Disable Ads
           </button>
         </div>
       </div>

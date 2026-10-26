@@ -8,8 +8,9 @@ export function createCameraControl(opts: {
 }) {
   const { dimensionsRef, viewStateRef, setViewState, isCameraModeRef } = opts;
 
-  const FRAME_WIDTH = 150;
-  const FRAME_HEIGHT = 266;
+  // FRAME_* are the camera frame size in screen pixels when camera mode is active
+  const FRAME_WIDTH = 360;
+  const FRAME_HEIGHT = 202; // match a wide aspect to better fit common screens
   const EDGE_GLOW_DURATION = 350; // ms
 
   const cameraFrameRef = { current: { x: 500, y: 500 } } as { current: { x: number; y: number } };
@@ -33,7 +34,8 @@ export function createCameraControl(opts: {
   function clampViewState(next: { x: number; y: number; zoom: number }) {
     const canvasWidth = dimensionsRef.current.width || window.innerWidth;
     const canvasHeight = dimensionsRef.current.height || window.innerHeight;
-    const zoom = Math.max(MIN_VIEW_ZOOM, Math.min(MAX_VIEW_ZOOM, next.zoom));
+    // Do not force zoom when camera mode is active; allow user zooming to function normally.
+    const zoom = Math.max(MIN_VIEW_ZOOM, Math.min(MAX_VIEW_ZOOM, typeof next.zoom === 'number' ? next.zoom : viewStateRef.current.zoom));
     const frameWorldWidth = canvasWidth / zoom;
     const frameWorldHeight = canvasHeight / zoom;
 
@@ -43,26 +45,18 @@ export function createCameraControl(opts: {
     let maxY = Math.max(0, FIELD_HEIGHT - frameWorldHeight);
 
     if (isCameraModeRef.current) {
-      const minFocusX = FRAME_WIDTH / 2;
-      const maxFocusX = FIELD_WIDTH - FRAME_WIDTH / 2;
-      const minFocusY = FRAME_HEIGHT / 2;
-      const maxFocusY = FIELD_HEIGHT - FRAME_HEIGHT / 2;
+      // When camera mode is enabled, prefer to keep the view centered on cameraFrameRef.current
+      const center = cameraFrameRef.current;
+      const desiredX = center.x - frameWorldWidth / 2;
+      const desiredY = center.y - frameWorldHeight / 2;
+      minX = 0;
+      minY = 0;
+      maxX = Math.max(0, FIELD_WIDTH - frameWorldWidth);
+      maxY = Math.max(0, FIELD_HEIGHT - frameWorldHeight);
 
-      minX = minFocusX - frameWorldWidth / 2;
-      maxX = maxFocusX - frameWorldWidth / 2;
-      minY = minFocusY - frameWorldHeight / 2;
-      maxY = maxFocusY - frameWorldHeight / 2;
-
-      if (minX > maxX) {
-        const midX = (minX + maxX) / 2;
-        minX = midX;
-        maxX = midX;
-      }
-      if (minY > maxY) {
-        const midY = (minY + maxY) / 2;
-        minY = midY;
-        maxY = midY;
-      }
+      // use desired as next.x/y candidate only when caller didn't provide explicit x/y
+      next.x = typeof next.x === 'number' ? next.x : desiredX;
+      next.y = typeof next.y === 'number' ? next.y : desiredY;
     }
 
     return {
@@ -70,6 +64,24 @@ export function createCameraControl(opts: {
       y: Math.max(minY, Math.min(maxY, next.y)),
       zoom,
     };
+  }
+
+  function setCameraCenter(worldX: number, worldY: number) {
+    cameraFrameRef.current.x = worldX;
+    cameraFrameRef.current.y = worldY;
+    const canvasWidth = dimensionsRef.current.width || window.innerWidth;
+    const canvasHeight = dimensionsRef.current.height || window.innerHeight;
+    // Preserve current zoom when centering; only clamp within allowed range
+    const currentZoom = viewStateRef.current.zoom || 1;
+    const z = Math.max(MIN_VIEW_ZOOM, Math.min(MAX_VIEW_ZOOM, currentZoom));
+    const next = {
+      x: worldX - (canvasWidth / (2 * z)),
+      y: worldY - (canvasHeight / (2 * z)),
+      zoom: z,
+    };
+    const clamped = clampViewState(next);
+    viewStateRef.current = clamped;
+    setViewState(clamped);
   }
 
   function applyViewState(updater: { x: number; y: number; zoom: number } | ((prev: { x: number; y: number; zoom: number }) => { x: number; y: number; zoom: number })) {
@@ -127,6 +139,7 @@ export function createCameraControl(opts: {
     applyViewState,
     screenToWorld,
     zoomAtScreenPoint,
+    setCameraCenter,
   };
 }
 

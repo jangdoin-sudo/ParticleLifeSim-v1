@@ -6,6 +6,8 @@ interface ControlPanelProps {
   config: SimulationConfig;
   onConfigChange: (newConfig: Partial<SimulationConfig>) => void;
   onReset: () => void;
+  simulationSpeed: number;
+  onSimulationSpeedChange: (speed: number) => void;
   isGalleryOpen?: boolean;
   isOpen?: boolean;
   isIntegrated?: boolean;
@@ -15,6 +17,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   config,
   onConfigChange,
   onReset,
+  simulationSpeed,
+  onSimulationSpeedChange,
   isGalleryOpen,
   isOpen,
   isIntegrated,
@@ -57,7 +61,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       URL.revokeObjectURL(url);
     } catch (e) {
       console.error(e);
-      alert('설정 저장에 실패했습니다.');
+      alert('Failed to save settings.');
     }
   };
 
@@ -97,13 +101,13 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           onConfigChange({ ...parsedConfig, initialCounts: normalizedCounts });
           // 불러온 파일명으로 텍스트 박스 업데이트 (.json 확장자 제거)
           setFilename(file.name.replace(/\.json$/i, ''));
-          alert('생태계 설정을 성공적으로 불러왔습니다.');
+          alert('Ecosystem settings loaded successfully.');
         } else {
           throw new Error('Invalid config format');
         }
       } catch (err) {
         console.error(err);
-        alert('잘못된 설정 파일입니다. 올바른 JSON 파일을 선택해주세요.');
+        alert('Invalid settings file. Please select a valid JSON file.');
       }
     };
     reader.readAsText(file);
@@ -124,13 +128,35 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         </h1>
 
         <div className="space-y-5">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-300 mb-3">Simulation Speed</h2>
+            <label className="text-xs text-slate-400 mb-1 flex justify-between">
+              <span>Overall speed</span>
+              <span>{simulationSpeed.toFixed(1)}x</span>
+            </label>
+            <input
+              type="range"
+              min="0.1"
+              max="2"
+              step="0.1"
+              value={simulationSpeed}
+              onChange={(event) => onSimulationSpeedChange(Number(event.target.value))}
+              className="w-full accent-cyan-500"
+              aria-label="Simulation speed"
+            />
+            <div className="flex justify-between text-[10px] text-slate-500">
+              <span>0.1x</span>
+              <span>2.0x</span>
+            </div>
+          </div>
+
           {/* Basic Physics */}
           <div>
-            <h2 className="text-sm font-semibold text-slate-300 mb-3">물리 법칙 (Physics)</h2>
+            <h2 className="text-sm font-semibold text-slate-300 mb-3">Physics</h2>
             <div className="space-y-3">
               <div>
                 <label className="text-xs text-slate-400 block mb-1 flex justify-between">
-                  <span>초기 입자 수 합계 (Total)</span>
+                  <span>Total initial particles</span>
                   <span>{totalInitialCount}</span>
                 </label>
                 <div className="space-y-2">
@@ -166,7 +192,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               </div>
               <div>
                 <label className="text-xs text-slate-400 block mb-1 flex justify-between">
-                  <span>상호작용 강도 (Friction)</span>
+                  <span>Interaction friction</span>
                   <span>{config.friction}</span>
                 </label>
                 <input
@@ -182,8 +208,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               </div>
               <div>
                 <label className="text-xs text-slate-400 block mb-1 flex justify-between">
-                  <span>파티클 속도제한 (Speed Limit)</span>
-                  <span>{config.maxSpeed === 0 ? '무제한' : config.maxSpeed}</span>
+                  <span>Particle speed limit</span>
+                  <span>{config.maxSpeed === 0 ? 'Unlimited' : config.maxSpeed}</span>
                 </label>
                 <input
                   type="range"
@@ -201,12 +227,12 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
           {/* Bonding System */}
           <div className="pt-3 border-t border-slate-700">
-            <h2 className="text-sm font-semibold text-slate-300 mb-3">결합 시스템 (Bonding)</h2>
+            <h2 className="text-sm font-semibold text-slate-300 mb-3">Bonding</h2>
             <div className="space-y-3">
               <div>
                 <label className="text-xs text-slate-400 block mb-1 flex justify-between">
-                  <span>결합 임계값 (Threshold)</span>
-                  <span>{config.clusterThreshold}개</span>
+                  <span>Bonding threshold</span>
+                  <span>{config.clusterThreshold}</span>
                 </label>
                 <input
                   type="range"
@@ -221,8 +247,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               </div>
               <div>
                 <label className="text-xs text-slate-400 block mb-1 flex justify-between">
-                  <span>최대 결합 파티클 수</span>
-                  <span>{config.maxBondSize}개</span>
+                  <span>Maximum bonded particles</span>
+                  <span>{config.maxBondSize}</span>
                 </label>
                 <input
                   type="range"
@@ -238,7 +264,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               </div>
               <div>
                 <label className="text-xs text-slate-400 block mb-1 flex justify-between">
-                  <span>외부 간섭 저항 (Shield)</span>
+                  <span>Resistance to external forces</span>
                   <span>{config.shieldStrength}%</span>
                 </label>
                 <input
@@ -257,11 +283,11 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
           {/* Ecosystem System */}
           <div className="pt-3 border-t border-slate-700">
-            <h2 className="text-sm font-semibold text-slate-300 mb-3">생태계 (Ecosystem)</h2>
+            <h2 className="text-sm font-semibold text-slate-300 mb-3">Ecosystem</h2>
             <div className="space-y-3">
               <div>
                 <label className="text-xs text-slate-400 block mb-1 flex justify-between">
-                  <span>먹이 생성률 (Food Spawn)</span>
+                  <span>Food spawn rate</span>
                   <span>{(config.foodSpawnRate).toFixed(1)}</span>
                 </label>
                 <input
@@ -278,7 +304,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               </div>
               <div>
                 <label className="text-xs text-slate-400 block mb-1 flex justify-between">
-                  <span>에너지 소비율 (Energy Decay)</span>
+                  <span>Energy decay</span>
                   <span>{config.energyDecay.toFixed(2)}</span>
                 </label>
                 <input
@@ -295,7 +321,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               </div>
               <div>
                 <label className="text-xs text-slate-400 block mb-1 flex justify-between">
-                  <span>번식 확률 (Reproduction)</span>
+                  <span>Reproduction chance</span>
                   <span>{(config.reproductionChance * 100).toFixed(1)}%</span>
                 </label>
                 <input
@@ -316,13 +342,13 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           {/* Save & Load Section */}
           <div className="pt-3 border-t border-slate-700 space-y-2">
             <div>
-              <label className="text-xs text-slate-400 block mb-1">파일명 (Filename)</label>
+              <label className="text-xs text-slate-400 block mb-1">Filename</label>
               <input
                 type="text"
                 value={filename}
                 onChange={(e) => setFilename(e.target.value)}
                 className="w-full bg-slate-900/50 text-slate-200 text-xs px-3 py-2 rounded-lg border border-slate-600 focus:outline-none focus:border-blue-500 transition-colors"
-                placeholder="저장할 파일명을 입력하세요"
+                placeholder="Enter a filename"
               />
             </div>
             <div className="flex gap-2">
@@ -330,13 +356,13 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                 onClick={handleSave}
                 className="w-1/2 py-2 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded-lg font-medium transition-all text-xs shadow-lg text-slate-200"
               >
-                설정 저장 (Save)
+                Save Settings
               </button>
               <button
                 onClick={handleLoadClick}
                 className="w-1/2 py-2 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded-lg font-medium transition-all text-xs shadow-lg text-slate-200"
               >
-                불러오기 (Load)
+                Load Settings
               </button>
               {/* 숨겨진 파일 입력 필드 */}
               <input
@@ -353,15 +379,15 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             onClick={onReset}
             className="w-full py-2 mt-2 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 rounded-lg font-medium transition-all text-sm shadow-lg shadow-blue-900/20"
           >
-            생태계 재설정 (Reset Ecosystem)
+            Reset Ecosystem
           </button>
         </div>
 
         <div className="mt-5 text-[10px] text-slate-400 leading-relaxed space-y-1">
-          <p>• <strong>관망 줌:</strong> 개체수가 늘어나면 화면이 자동으로 축소됩니다.</p>
-          <p>• <strong>먹이(노란 점):</strong> 자연 생성되거나, 이동 흔적, 또는 개체 파괴 시 생성됩니다.</p>
-          <p>• <strong>에너지:</strong> 결합을 유지하려면 에너지가 필요하며, 고갈 시 결합이 풀리거나 파괴됩니다.</p>
-          <p>• <strong>번식:</strong> 에너지가 풍부한 안정적 결합 개체는 분열하여 증식합니다.</p>
+          <p>• <strong>Overview zoom:</strong> The view automatically zooms out as the population grows.</p>
+          <p>• <strong>Food (yellow dots):</strong> Food spawns naturally, along movement trails, or when an organism is destroyed.</p>
+          <p>• <strong>Energy:</strong> Bonds require energy. When energy runs out, bonds may break or organisms may be destroyed.</p>
+          <p>• <strong>Reproduction:</strong> Stable bonded organisms with sufficient energy split and multiply.</p>
         </div>
       </div>
 
@@ -369,7 +395,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         <button
           onClick={() => setIsOpenLocal(!isOpenLocal)}
           className="absolute -right-10 top-4 bg-slate-800/90 border border-l-0 border-slate-700 text-slate-300 p-2 rounded-r-lg shadow-xl hover:bg-slate-700 transition-colors backdrop-blur-md"
-          title={isOpenLocal ? "패널 숨기기" : "패널 열기"}
+          title={isOpenLocal ? "Hide panel" : "Show panel"}
         >
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className={`w-5 h-5 transition-transform duration-300 ${isOpenLocal ? 'rotate-180' : ''}`}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />

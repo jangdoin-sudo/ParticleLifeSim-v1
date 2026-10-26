@@ -124,7 +124,7 @@ export const Container: React.FC<ContainerProps> = ({
 				onLoadSlots(normalized, file.name);
 			} catch (error) {
 				console.error(error);
-				alert('컨테이너 파일 형식이 올바르지 않습니다.');
+				alert('Invalid container file format.');
 			}
 		};
 
@@ -150,7 +150,7 @@ export const Container: React.FC<ContainerProps> = ({
 						<button
 							onClick={() => setIsExpanded(!isExpanded)}
 							className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-slate-700/50 text-slate-400 hover:text-white transition-colors"
-							title={isExpanded ? '축소' : '확장'}
+							title={isExpanded ? 'Collapse' : 'Expand'}
 						>
 							{isExpanded ? (
 								<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
@@ -163,12 +163,12 @@ export const Container: React.FC<ContainerProps> = ({
 							)}
 						</button>
 						<div className="text-[15px] font-black text-blue-400 uppercase tracking-widest">
-							파티클 저장소
+							Particle Container
 						</div>
 						<button
 							onClick={onToggle}
 							className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-slate-700/50 text-slate-400 hover:text-white transition-colors"
-							title="닫기"
+							title="Close"
 						>
 							<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
 								<path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -222,7 +222,7 @@ export const Container: React.FC<ContainerProps> = ({
 												onDeleteSlot(index);
 											}}
 											className="absolute top-1 right-1 z-30 w-5 h-5 rounded-full bg-slate-700/95 hover:bg-slate-600 text-slate-100 flex items-center justify-center shadow-xl border border-slate-500"
-											title="삭제"
+											title="Delete"
 										>
 											<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3 h-3">
 												<path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -239,7 +239,7 @@ export const Container: React.FC<ContainerProps> = ({
 										</div>
 									</>
 								) : (
-									<div className="h-full w-full flex items-center justify-center">빈 칸</div>
+									<div className="h-full w-full flex items-center justify-center">Empty Slot</div>
 								)}
 							</div>
 							))}
@@ -248,7 +248,7 @@ export const Container: React.FC<ContainerProps> = ({
 
 					<div className="pt-2 border-t border-slate-700 space-y-2">
 						<div className="flex items-center justify-between text-xs text-slate-400">
-							<span>로드된 파일</span>
+							<span>Loaded file</span>
 							<span className="text-slate-200 truncate max-w-[260px]">{loadedFileName || '-'}</span>
 						</div>
 
@@ -281,25 +281,25 @@ export const Container: React.FC<ContainerProps> = ({
 			{isSaveDialogOpen && (
 				<div className="fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4">
 					<div className="w-full max-w-sm rounded-xl border border-slate-700 bg-slate-900 p-4 shadow-2xl">
-						<h4 className="text-sm font-semibold text-slate-100 mb-2">저장 파일명 지정</h4>
+						<h4 className="text-sm font-semibold text-slate-100 mb-2">Choose a file name</h4>
 						<input
 							value={saveFileName}
 							onChange={(e) => setSaveFileName(e.target.value)}
 							className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-100"
-							placeholder="파일명을 입력하세요"
+							placeholder="Enter a filename"
 						/>
 						<div className="mt-3 flex gap-2">
 							<button
 								onClick={() => setIsSaveDialogOpen(false)}
 								className="w-1/2 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs text-slate-100"
 							>
-								취소
+								Cancel
 							</button>
 							<button
 								onClick={handleDownload}
 								className="w-1/2 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs text-white"
 							>
-								저장
+								Save
 							</button>
 						</div>
 					</div>

@@ -22,30 +22,10 @@ interface SimulationCanvasProps {
   onHandDragOverlayChange?: ((overlay: { x: number; y: number; dataUrl: string; count: number } | null) => void);
   simulationSpeed?: number;
   isPaused?: boolean;
+  isUiHidden?: boolean;
+  showCreatureButton?: boolean;
+  captureTrigger?: number;
 }
-
-const PI2 = Math.PI * 2;
-const INJECTION_STABILIZE_MS = 260;
-const FIELD_WIDTH = 1920;
-const FIELD_HEIGHT = 1080;
-const MIN_VIEW_ZOOM = 0.5;
-const MAX_VIEW_ZOOM = 3;
-const CAMERA_TICK_FACTOR = 0.0875;
-const FOOD_DECAY_TO_BLACK_MS = 18000;
-const SCREEN_ZOOM_LEVELS = [0.5, 1, 2, 3] as const;
-const GROUP_ACTIVE_MIN_SIZE = 10;
-const GROUP_MAX_SIZE = 100;
-const GROUP_INTEGRITY_MAX = 100;
-const GROUP_INTEGRITY_EXPLODE_THRESHOLD = 12;
-const GROUP_ATTACK_RADIUS = 28;
-// Minimap is intentionally disabled for now; set to true to re-enable without removing code.
-const ENABLE_MINIMAP = false;
-// Monitoring HUD text is intentionally disabled; set to true to re-enable without removing code.
-const ENABLE_MONITORING_HUD = false;
-
-const getColorHue = (colorIndex: number) => (colorIndex * 67) % 360;
-
-// Creature logic moved to ./Creature module
 
 export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
   config,
@@ -64,9 +44,29 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
   onHandDragOverlayChange,
   simulationSpeed = 1,
   isPaused = false,
+  isUiHidden = false,
+  showCreatureButton = true,
+  captureTrigger,
 }) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const requestRef = useRef<number>();
+  const requestRef = useRef<number | undefined>(undefined);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const PI2 = Math.PI * 2;
+  const INJECTION_STABILIZE_MS = 260;
+  const FIELD_WIDTH = 1920;
+  const FIELD_HEIGHT = 1080;
+  const MIN_VIEW_ZOOM = 0.5;
+  const MAX_VIEW_ZOOM = 3;
+  const CAMERA_TICK_FACTOR = 0.0875;
+  const FOOD_DECAY_TO_BLACK_MS = 18000;
+  const SCREEN_ZOOM_LEVELS = [0.5, 1, 2, 3] as const;
+  const GROUP_ACTIVE_MIN_SIZE = 10;
+  const GROUP_MAX_SIZE = 100;
+  const GROUP_INTEGRITY_MAX = 100;
+  const GROUP_INTEGRITY_EXPLODE_THRESHOLD = 12;
+  const GROUP_ATTACK_RADIUS = 28;
+  const ENABLE_MINIMAP = false;
+  const ENABLE_MONITORING_HUD = false;
   const creatureManagerRef = useRef(createCreatureManager());
   const { creaturesRef, creatureCandidateSinceRef, spawnCreature: managerSpawnCreature, update: updateCreatures, handleBombHit, drawAll } = creatureManagerRef.current;
   
@@ -131,6 +131,10 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
   useEffect(() => {
     setIsCameraMode(activeTool === 'camera');
   }, [activeTool]);
+
+  useEffect(() => {
+    // noop here; camera is initialized later. effect moved after cameraRef creation.
+  }, [isCameraMode]);
 
   useEffect(() => {
     if (!injectedParticlesVersion || !injectedParticles || injectedParticles.length === 0) return;
@@ -280,8 +284,18 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
   const isCameraModeRef = useRef(isCameraMode);
   useEffect(() => { isCameraModeRef.current = isCameraMode; }, [isCameraMode]);
 
+  const isUiHiddenRef = useRef(isUiHidden);
+  useEffect(() => { isUiHiddenRef.current = isUiHidden; }, [isUiHidden]);
+
   const cameraRef = useRef(createCameraControl({ dimensionsRef, viewStateRef, setViewState, isCameraModeRef }));
   const camera = cameraRef.current;
+
+  useEffect(() => {
+    if (isCameraMode) {
+      const focus = camera.getCameraFocusPoint();
+      camera.setCameraCenter(focus.x, focus.y);
+    }
+  }, [isCameraMode, camera]);
 
   const screenToWorld = useCallback((sx: number, sy: number) => camera.screenToWorld(sx, sy), [camera]);
 
@@ -743,7 +757,7 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
 
     const dt = Math.max(0.001, Math.min(0.05, (now - lastFrameTimeRef.current) / 1000));
     lastFrameTimeRef.current = now;
-    if (activeToolRef.current === 'none' || isCameraModeRef.current) {
+    if (activeToolRef.current === 'none' || isCameraModeRef.current || isUiHiddenRef.current) {
       const accel = 2800;
       const maxSpeed = 960;
       const damping = 0.82;
@@ -818,49 +832,11 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
       ctx.stroke();
       return true;
     });
+
+      // Camera masking removed: camera mode no longer shows a centered frame.
     ctx.restore();
 
-    // Draw Camera Frame & Magnifier
-    if (isCameraModeRef.current) {
-      const { x: cx, y: cy } = camera.cameraFrameRef.current;
-      const focusPoint = camera.getCameraFocusPoint();
-
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
-      ctx.fillRect(0, 0, width, height);
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(cx - camera.FRAME_WIDTH/2, cy - camera.FRAME_HEIGHT/2, camera.FRAME_WIDTH, camera.FRAME_HEIGHT, 16);
-      ctx.clip();
-
-      ctx.fillStyle = '#0f172a';
-      ctx.fill();
-
-      ctx.translate(cx, cy);
-      ctx.translate(-focusPoint.x, -focusPoint.y);
-
-      ctx.save();
-      drawEntities(ctx);
-      ctx.restore();
-
-      ctx.restore();
-
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.roundRect(cx - camera.FRAME_WIDTH/2, cy - camera.FRAME_HEIGHT/2, camera.FRAME_WIDTH, camera.FRAME_HEIGHT, 16);
-      ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(cx - 15, cy);
-      ctx.lineTo(cx + 15, cy);
-      ctx.moveTo(cx, cy - 15);
-      ctx.lineTo(cx, cy + 15);
-      ctx.stroke();
-
-    }
+    // Camera magnifier drawing removed — masking handled above and camera centering handled by CameraControl
 
     // Edge glow effect when zoom limit reached (screen-space overlay)
     const glowUntil = camera.edgeGlowUntilRef.current;
@@ -906,9 +882,14 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
   const getPointerPos = (clientX: number, clientY: number) => {
     if (!canvasRef.current) return { x: 0, y: 0 };
     const rect = canvasRef.current.getBoundingClientRect();
+    // Map client coords to canvas bitmap coords in case of DPI scaling
+    const cssX = clientX - rect.left;
+    const cssY = clientY - rect.top;
+    const scaleX = canvasRef.current.width / rect.width || 1;
+    const scaleY = canvasRef.current.height / rect.height || 1;
     return {
-      x: clientX - rect.left,
-      y: clientY - rect.top,
+      x: cssX * scaleX,
+      y: cssY * scaleY,
     };
   };
 
@@ -1008,7 +989,7 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
     if (onInteract) onInteract();
 
     // 레코딩 모드일 때 화면을 클릭하면 레코딩 모드 해제
-    if (activeTool === 'recording') {
+    if (activeTool === 'recording' && !isUiHiddenRef.current) {
       onToolComplete();
       releasePointer(e);
       return;
@@ -1016,7 +997,7 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
 
     const pos = getPointerPos(e.clientX, e.clientY);
     
-    if (activeTool === 'none' || isCameraMode) {
+    if (activeTool === 'none' || isCameraMode || isUiHiddenRef.current) {
       e.currentTarget.setPointerCapture(e.pointerId);
       frameDragRef.current = {
         active: true,
@@ -1174,7 +1155,7 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
       else onPointerHoverTarget?.(null);
     }
 
-    if (frameDragRef.current.active && (activeTool === 'none' || isCameraMode)) {
+    if (frameDragRef.current.active && (activeTool === 'none' || isCameraMode || isUiHiddenRef.current)) {
       const dx = pos.x - frameDragRef.current.startX;
       const dy = pos.y - frameDragRef.current.startY;
       const zoom = viewStateRef.current.zoom;
@@ -1247,9 +1228,20 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     e.preventDefault();
-    const delta = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-    const nextZoom = Math.max(MIN_VIEW_ZOOM, Math.min(MAX_VIEW_ZOOM, viewStateRef.current.zoom * delta));
+    e.stopPropagation();
+
     const pos = getPointerPos(e.clientX, e.clientY);
+
+    // Use exponential scale for smooth zooming and to avoid large jumps
+    const wheel = -e.deltaY; // invert so positive => zoom in
+    const factor = Math.exp(wheel * 0.0012);
+    let nextZoom = viewStateRef.current.zoom * factor;
+    // Clamp to allowed zoom range
+    nextZoom = Math.max(MIN_VIEW_ZOOM, Math.min(MAX_VIEW_ZOOM, nextZoom));
+
+    // If zoom didn't change (already clamped), do nothing
+    if (Math.abs(nextZoom - viewStateRef.current.zoom) < 1e-6) return;
+
     camera.zoomAtScreenPoint(nextZoom, pos.x, pos.y);
   };
 
@@ -1285,42 +1277,25 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
   const handleCapture = () => {
     playShutterSound();
 
-    const captureCanvas = document.createElement('canvas');
-    const textHeight = 80;
-    captureCanvas.width = camera.FRAME_WIDTH;
-    captureCanvas.height = camera.FRAME_HEIGHT + textHeight;
-    const ctx = captureCanvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(0, 0, camera.FRAME_WIDTH, camera.FRAME_HEIGHT);
-
-    ctx.save();
-    ctx.translate(camera.FRAME_WIDTH / 2, camera.FRAME_HEIGHT / 2);
-    const focusPoint = camera.getCameraFocusPoint();
-    ctx.translate(-focusPoint.x, -focusPoint.y);
-
-    drawEntities(ctx);
-    ctx.restore();
-
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(0, camera.FRAME_HEIGHT, camera.FRAME_WIDTH, textHeight);
-    
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(0, 0, camera.FRAME_WIDTH, captureCanvas.height);
-
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 14px Inter, sans-serif';
-    ctx.fillText('Particle Life', 12, camera.FRAME_HEIGHT + 25);
-    
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '10px Inter, sans-serif';
-    ctx.fillText(`P: ${particlesRef.current.length} | F: ${foodRef.current.length}`, 12, camera.FRAME_HEIGHT + 45);
-    ctx.fillText(`Fric: ${config.friction} | Shld: ${config.shieldStrength}%`, 12, camera.FRAME_HEIGHT + 60);
-
-    const dataUrl = captureCanvas.toDataURL('image/png');
-    onCapture(dataUrl);
+    // Capture the visible canvas content (full-screen) instead of a framed area.
+    if (canvasRef.current) {
+      try {
+        const dataUrl = canvasRef.current.toDataURL('image/png');
+        onCapture(dataUrl);
+      } catch (e) {
+        // Fallback: draw via offscreen copy if direct toDataURL fails
+        const w = canvasRef.current.width;
+        const h = canvasRef.current.height;
+        const captureCanvas = document.createElement('canvas');
+        captureCanvas.width = w;
+        captureCanvas.height = h;
+        const ctx = captureCanvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(canvasRef.current, 0, 0);
+        const dataUrl = captureCanvas.toDataURL('image/png');
+        onCapture(dataUrl);
+      }
+    }
   };
 
   useEffect(() => {
@@ -1399,6 +1374,17 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
     };
   }, []);
 
+  // External capture trigger (incrementing number triggers a capture)
+  const lastCaptureTriggerRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (typeof captureTrigger === 'number') {
+      if (lastCaptureTriggerRef.current !== captureTrigger) {
+        lastCaptureTriggerRef.current = captureTrigger;
+        handleCapture();
+      }
+    }
+  }, [captureTrigger]);
+
   let cursorClass = 'cursor-default';
   if ((activeTool === 'none' || isCameraMode) && !isCameraMode) cursorClass = frameDragRef.current.active ? 'cursor-grabbing' : 'cursor-grab';
   if (isCameraMode) cursorClass = frameDragRef.current.active ? 'cursor-grabbing' : 'cursor-grab';
@@ -1427,15 +1413,17 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
       />
 
       {/* Creature test spawn button (top-right) */}
-      <div className="absolute top-3 right-3 z-40 pointer-events-auto">
-        <button
-          onClick={() => spawnCreature()}
-          className="px-3 py-1 rounded bg-amber-500 text-white"
-          title="Creature 소환"
-        >
-          Creature 소환
-        </button>
-      </div>
+      {showCreatureButton && !isUiHidden && (
+        <div className="absolute top-3 right-3 z-40 pointer-events-auto">
+          <button
+            onClick={() => spawnCreature()}
+            className="px-3 py-1 rounded bg-amber-500 text-white"
+            title="Spawn creature"
+          >
+            Spawn Creature
+          </button>
+        </div>
+      )}
 
       {ENABLE_MINIMAP && !isCameraMode && (
         <div className="absolute bottom-3 right-3 md:bottom-4 md:right-4 z-30 pointer-events-none rounded-xl border border-slate-500/60 bg-slate-900/65 backdrop-blur px-2 py-2 w-36 md:w-44">
@@ -1454,71 +1442,7 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
         </div>
       )}
 
-      {isCameraMode && (
-        <>
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-40 pointer-events-auto flex gap-2 bg-slate-800/80 backdrop-blur-md p-2 rounded-2xl border border-slate-700 shadow-xl">
-            {SCREEN_ZOOM_LEVELS.map((level) => {
-              const isActive = Math.abs(viewState.zoom - level) < 0.06;
-              return (
-                <button
-                  key={`screen-zoom-${level}`}
-                  onClick={() => {
-                    const width = dimensionsRef.current.width || window.innerWidth;
-                    const height = dimensionsRef.current.height || window.innerHeight;
-                    const sx = width / 2;
-                    const sy = height / 2;
-                    camera.zoomAtScreenPoint(level, sx, sy);
-                  }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all duration-200 ${
-                    isActive
-                      ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/50'
-                      : 'bg-slate-700/50 text-slate-300 hover:bg-slate-600 hover:text-white'
-                  }`}
-                >
-                  {level}x
-                </button>
-              );
-            })}
-          </div>
-
-          <div 
-            className="absolute pointer-events-none z-30"
-            style={{ 
-              left: camera.cameraFrameRef.current.x,
-              top: camera.cameraFrameRef.current.y,
-              width: camera.FRAME_WIDTH,
-              height: camera.FRAME_HEIGHT,
-              transform: 'translate(-50%, -50%)'
-            }}
-          >
-          <div className="absolute top-2 left-1/2 -translate-x-1/2 pointer-events-auto">
-            <button
-              onPointerUp={(e) => { e.preventDefault(); onToolComplete(); }}
-              className="w-8 h-8 bg-slate-800/90 text-white rounded-full border border-slate-400 shadow-lg hover:bg-slate-700 active:scale-95 transition-all flex items-center justify-center touch-manipulation select-none"
-              title="닫기"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 pointer-events-auto">
-            <button
-              onPointerUp={(e) => { e.preventDefault(); handleCapture(); }}
-              className="w-8 h-8 bg-white rounded-full border-2 border-slate-300 shadow-lg hover:scale-105 active:scale-95 transition-transform flex items-center justify-center group touch-manipulation select-none"
-              title="촬영"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-slate-900">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9.75l2.106-2.106A2.25 2.25 0 017.447 7.5h1.686a2.25 2.25 0 001.591-.659l.878-.878A2.25 2.25 0 0113.193 5.25h3.36a2.25 2.25 0 012.25 2.25v8.25a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 15.75V11.34a2.25 2.25 0 01.75-1.59z" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-            </button>
-          </div>
-
-          </div>
-        </>
-      )}
+      {/* camera UI removed: camera functionality handled by CameraControl and masking */}
     </div>
   );
 };

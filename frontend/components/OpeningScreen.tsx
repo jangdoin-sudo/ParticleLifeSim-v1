@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { FishBackground } from './FishBackground';
 
 interface OpeningScreenProps {
@@ -7,6 +7,26 @@ interface OpeningScreenProps {
 
 export const OpeningScreen: React.FC<OpeningScreenProps> = ({ onStart }) => {
   // 방문자 카운트(Firebase) 관련 기능 제거됨
+
+  useEffect(() => {
+    const id = 'G-LB7N4FNE9B';
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${id}`;
+    document.head.appendChild(script);
+    (window as any).dataLayer = (window as any).dataLayer || [];
+    function gtag(...args: any[]) { (window as any).dataLayer.push(args); }
+    (window as any).gtag = gtag;
+    (window as any).gtag('js', new Date());
+    (window as any).gtag('config', id);
+    return () => {
+      try {
+        document.head.removeChild(script);
+      } catch (e) {
+        // ignore
+      }
+    };
+  }, []);
 
   return (
     <div className="relative w-full h-screen bg-black overflow-hidden flex flex-col items-center justify-center">
@@ -24,7 +44,7 @@ export const OpeningScreen: React.FC<OpeningScreenProps> = ({ onStart }) => {
             Particle Life
           </h1>
           <p className="text-xl md:text-2xl text-slate-300 font-light tracking-widest">
-            SIMULATOR <span className="text-sm text-slate-500 ml-2">v1.4.5</span>
+            SIMULATOR <span className="text-sm text-slate-500 ml-2">v1.4.6</span>
           </p>
         </div>
 

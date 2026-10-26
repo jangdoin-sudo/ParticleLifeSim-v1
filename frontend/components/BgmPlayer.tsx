@@ -12,6 +12,11 @@ interface BgmPlayerProps {
 const DB_NAME = 'ParticleLifeAudioCache';
 const STORE_NAME = 'audioFiles';
 
+const isUsableAudioBlob = (blob: Blob): boolean => (
+  blob.size > 0 &&
+  (blob.type.startsWith('audio/') || blob.type === 'application/octet-stream')
+);
+
 const initDB = (): Promise<IDBDatabase> => {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, 1);
@@ -30,14 +35,17 @@ const getCachedAudio = async (url: string): Promise<string | null> => {
   try {
     const db = await initDB();
     return new Promise((resolve, reject) => {
-      const transaction = db.transaction(STORE_NAME, 'readonly');
+      const transaction = db.transaction(STORE_NAME, 'readwrite');
       const store = transaction.objectStore(STORE_NAME);
       const request = store.get(url);
       request.onsuccess = () => {
-        if (request.result) {
-          const blob = request.result as Blob;
+        if (request.result instanceof Blob && isUsableAudioBlob(request.result)) {
+          const blob = request.result;
           resolve(URL.createObjectURL(blob));
         } else {
+          if (request.result !== undefined) {
+            store.delete(url);
+          }
           resolve(null);
         }
       };
@@ -127,7 +135,13 @@ export const BgmPlayer: React.FC<BgmPlayerProps> = ({ isOpen, autoPlayInit, isSi
         // 2. 캐시가 없으면 네트워크 요청 후 캐싱 진행
         try {
           const response = await fetch(currentTrack.url);
+          if (!response.ok) {
+            throw new Error(`Audio request failed with HTTP ${response.status}`);
+          }
           const blob = await response.blob();
+          if (!isUsableAudioBlob(blob)) {
+            throw new Error(`Audio response has an invalid content type: ${blob.type || 'unknown'}`);
+          }
           
           if (isCurrent) {
             await cacheAudio(currentTrack.url, blob);
@@ -277,13 +291,13 @@ export const BgmPlayer: React.FC<BgmPlayerProps> = ({ isOpen, autoPlayInit, isSi
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 text-blue-400">
               <path fillRule="evenodd" d="M19.362 2.561a1.125 1.125 0 011.138 1.013v12.32A4.492 4.492 0 0115.75 21h-7.5a4.492 4.492 0 01-4.75-5.096V8.687c0-.616.48-1.124 1.09-1.15 3.136-.13 6.24-.54 9.273-1.213.453-.1.837-.42.986-.858.15-.44.04-.93-.28-1.26a1.125 1.125 0 011.293-1.645zM15.75 16.5a2.25 2.25 0 100 4.5 2.25 2.25 0 000-4.5zM8.25 16.5a2.25 2.25 0 100 4.5 2.25 2.25 0 000-4.5z" clipRule="evenodd" />
             </svg>
-            BGM 플레이어
+            BGM Player
           </h3>
           <button 
             onClick={() => fileInputRef.current?.click()}
             className="text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition-colors shadow-lg shadow-blue-900/20"
           >
-            + 음악 추가
+            + Add Music
           </button>
           <input 
             type="file" 
@@ -300,7 +314,7 @@ export const BgmPlayer: React.FC<BgmPlayerProps> = ({ isOpen, autoPlayInit, isSi
           <div className="text-center">
             <div className="text-xs text-slate-400 mb-1">Now Playing</div>
             <div className="text-sm font-bold text-blue-400 truncate px-2">
-              {playlist.length > 0 ? playlist[currentIndex].name : '음악 없음'}
+              {playlist.length > 0 ? playlist[currentIndex].name : 'No music'}
             </div>
           </div>
           
@@ -352,9 +366,9 @@ export const BgmPlayer: React.FC<BgmPlayerProps> = ({ isOpen, autoPlayInit, isSi
             <button 
               onClick={stopPlayback}
               className="text-xs px-2 py-1 rounded bg-red-600 text-white hover:bg-red-500 transition-colors"
-              title="음악 끔"
+              title="Stop music"
             >
-              음악 끔
+              Stop
             </button>
           </div>
         </div>
@@ -362,7 +376,7 @@ export const BgmPlayer: React.FC<BgmPlayerProps> = ({ isOpen, autoPlayInit, isSi
         {/* Playlist */}
         <div className="max-h-32 overflow-y-auto custom-scrollbar space-y-1 pr-1">
           {playlist.length === 0 ? (
-            <p className="text-xs text-slate-500 text-center py-4">음악을 추가해주세요.</p>
+            <p className="text-xs text-slate-500 text-center py-4">Add music to your playlist.</p>
           ) : (
             playlist.map((track, idx) => (
               <div 
@@ -378,6 +392,8 @@ export const BgmPlayer: React.FC<BgmPlayerProps> = ({ isOpen, autoPlayInit, isSi
                 <button 
                   onClick={(e) => removeTrack(e, idx)}
                   className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-red-400 transition-opacity"
+                  title="Remove track"
+                  aria-label={`Remove ${track.name}`}
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
                     <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
