@@ -41,31 +41,31 @@ export const AUDIO_PATHS = {
   SHUTTER_SOUND: './audio/sfx_shutter.mp3',
 };
 
-// 기본 BGM 플레이리스트 (Supabase 스토리지의 직접 스트리밍 가능한 MP3 URL 5개)
+// 기본 BGM 플레이리스트 (jsDelivr에서 제공하는 MP3 URL 5개)
 export const DEFAULT_PLAYLIST: AudioTrack[] = [
   {
     id: 'default-bgm-1',
     name: 'Particle Life BGM 01',
-    url: 'https://ksrygudextuklkwzqdyj.supabase.co/storage/v1/object/public/BGM/ParticleLifeBGM01.mp3',
+    url: 'https://cdn.jsdelivr.net/gh/jangdoin-sudo/ParticleLifeBGM@main/ParticleLifeBGM01.mp3',
   },
   {
     id: 'default-bgm-2',
     name: 'Particle Life BGM 02',
-    url: 'https://ksrygudextuklkwzqdyj.supabase.co/storage/v1/object/public/BGM/ParticleLifeBGM02.mp3',
+    url: 'https://cdn.jsdelivr.net/gh/jangdoin-sudo/ParticleLifeBGM@main/ParticleLifeBGM02.mp3',
   },
   {
     id: 'default-bgm-3',
     name: 'Particle Life BGM 03',
-    url: 'https://ksrygudextuklkwzqdyj.supabase.co/storage/v1/object/public/BGM/ParticleLifeBGM03.mp3',
+    url: 'https://cdn.jsdelivr.net/gh/jangdoin-sudo/ParticleLifeBGM@main/ParticleLifeBGM03.mp3',
   },
   {
     id: 'default-bgm-4',
     name: 'Particle Life BGM 04',
-    url: 'https://ksrygudextuklkwzqdyj.supabase.co/storage/v1/object/public/BGM/ParticleLifeBGM04.mp3',
+    url: 'https://cdn.jsdelivr.net/gh/jangdoin-sudo/ParticleLifeBGM@main/ParticleLifeBGM04.mp3',
   },
   {
     id: 'default-bgm-5',
     name: 'Particle Life BGM 05',
-    url: 'https://ksrygudextuklkwzqdyj.supabase.co/storage/v1/object/public/BGM/ParticleLifeBGM05.mp3',
+    url: 'https://cdn.jsdelivr.net/gh/jangdoin-sudo/ParticleLifeBGM@main/ParticleLifeBGM05.mp3',
   }
 ];

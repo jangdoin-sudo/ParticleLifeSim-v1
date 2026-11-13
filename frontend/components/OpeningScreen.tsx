@@ -44,7 +44,7 @@ export const OpeningScreen: React.FC<OpeningScreenProps> = ({ onStart }) => {
             Particle Life
           </h1>
           <p className="text-xl md:text-2xl text-slate-300 font-light tracking-widest">
-            SIMULATOR <span className="text-sm text-slate-500 ml-2">v1.4.6</span>
+            SIMULATOR <span className="text-sm text-slate-500 ml-2">v1.4.7</span>
           </p>
         </div>
 
