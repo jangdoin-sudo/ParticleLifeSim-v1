@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { UiIcons } from './UiIcons';
 import { FishBackground } from './FishBackground';
 
 interface OpeningScreenProps {
@@ -58,9 +59,7 @@ export const OpeningScreen: React.FC<OpeningScreenProps> = ({ onStart }) => {
           
           <span className="relative text-white font-bold text-2xl tracking-widest flex items-center gap-3">
             PLAY
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-6 h-6 group-hover:translate-x-1 transition-transform">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-            </svg>
+            <UiIcons.StartArrow className="w-6 h-6 group-hover:translate-x-1 transition-transform" />
           </span>
         </button>
       </div>

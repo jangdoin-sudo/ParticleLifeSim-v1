@@ -1,6 +1,6 @@
 {
   "name": "particle-life-simulator",
-  "version": "1.4.6",
+  "version": "1.4.7",
   "workspaces": [
     "frontend",
     "backend"

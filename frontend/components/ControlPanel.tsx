@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { UiIcons } from './UiIcons';
 import { SimulationConfig } from '../types';
 import { COLORS } from '../constants';
 
@@ -397,9 +398,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           className="absolute -right-10 top-4 bg-slate-800/90 border border-l-0 border-slate-700 text-slate-300 p-2 rounded-r-lg shadow-xl hover:bg-slate-700 transition-colors backdrop-blur-md"
           title={isOpenLocal ? "Hide panel" : "Show panel"}
         >
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className={`w-5 h-5 transition-transform duration-300 ${isOpenLocal ? 'rotate-180' : ''}`}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-          </svg>
+          <UiIcons.PanelChevron className={`w-5 h-5 transition-transform duration-300 ${isOpenLocal ? 'rotate-180' : ''}`} />
         </button>
       )}
     </div>

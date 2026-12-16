@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { UiIcons } from './components/UiIcons';
 import { ControlPanel } from './components/ControlPanel';
 import { SimulationCanvas } from './components/SimulationCanvas';
 import { Toolbar } from './components/Toolbar';
@@ -94,6 +95,8 @@ const App: React.FC = () => {
   const [isToolbarHovered, setIsToolbarHovered] = useState(false);
   const [injectedParticles, setInjectedParticles] = useState<Particle[]>([]);
   const [injectedParticlesVersion, setInjectedParticlesVersion] = useState(0);
+  const [containerReleaseCooldownUntil, setContainerReleaseCooldownUntil] = useState(0);
+  const containerReleaseCooldownUntilRef = useRef(0);
   const [handDragOverlay, setHandDragOverlay] = useState<{ x: number; y: number; dataUrl: string; count: number } | null>(null);
   const [simulationSpeed, setSimulationSpeed] = useState(0.5);
   const [isPaused, setIsPaused] = useState(false);
@@ -272,9 +275,15 @@ const App: React.FC = () => {
   }, []);
 
   const handleReleaseContainerSlot = useCallback((index: number) => {
-    const item = containerSlotsRef.current[index];
-    if (!item) return;
+    const now = Date.now();
+    if (now < containerReleaseCooldownUntilRef.current) return;
 
+    const item = containerSlotsRef.current[index];
+    if (!item || item.particles.length === 0) return;
+
+    const cooldownUntil = now + 15_000;
+    containerReleaseCooldownUntilRef.current = cooldownUntil;
+    setContainerReleaseCooldownUntil(cooldownUntil);
     setInjectedParticles(item.particles.map((particle) => ({ ...particle, dead: false })));
     setInjectedParticlesVersion((version) => version + 1);
   }, []);
@@ -388,11 +397,7 @@ const App: React.FC = () => {
               title="Gallery"
               aria-label="Gallery"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="w-6 h-6">
-                <rect x="3.5" y="5" width="17" height="14" rx="2.2" />
-                <circle cx="8.5" cy="10" r="1.2" fill="currentColor" stroke="none" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="M5.5 16l4.5-4.5 3.2 3.2 2.6-2.6 2.7 3.9" />
-              </svg>
+              <UiIcons.Gallery className="w-6 h-6" />
             </button>
             <button
               onClick={() => setCaptureTrigger((t) => t + 1)}
@@ -400,10 +405,7 @@ const App: React.FC = () => {
               title="Take photo"
               aria-label="Take photo"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="w-7 h-7">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 8.25A2.25 2.25 0 016 6h1.5l1.25-1.75h6.5L16.5 6H18a2.25 2.25 0 012.25 2.25v9A2.25 2.25 0 0118 19.5H6a2.25 2.25 0 01-2.25-2.25v-9z" />
-                <circle cx="12" cy="12.75" r="3.25" />
-              </svg>
+              <UiIcons.TakePhoto className="w-7 h-7" />
             </button>
             <button
               onClick={() => {
@@ -414,9 +416,7 @@ const App: React.FC = () => {
               title="Close camera"
               aria-label="Close camera"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-6 h-6">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M6 18L18 6" />
-              </svg>
+              <UiIcons.CloseCamera className="w-6 h-6" />
             </button>
           </div>
         </div>
@@ -501,6 +501,7 @@ const App: React.FC = () => {
           onLoadSlots={handleLoadContainerSlots}
           onSave={handleSaveContainer}
           loadedFileName={containerFileName}
+          releaseCooldownUntil={containerReleaseCooldownUntil}
           onDropZoneChange={setContainerDropZone}
         />
       </div>

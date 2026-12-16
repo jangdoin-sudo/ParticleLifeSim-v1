@@ -27,6 +27,22 @@ interface SimulationCanvasProps {
   captureTrigger?: number;
 }
 
+type ImportShieldState = {
+  groupId: number;
+  transitionStartsAt: number;
+  expiresAt: number;
+  centerX: number;
+  centerY: number;
+  radius: number;
+};
+
+const getImportInteractionStrength = (shield: ImportShieldState | undefined, now: number) => {
+  if (!shield || now >= shield.expiresAt) return 1;
+  if (now <= shield.transitionStartsAt) return 0;
+  const progress = Math.min(1, (now - shield.transitionStartsAt) / (shield.expiresAt - shield.transitionStartsAt));
+  return progress * progress * (3 - 2 * progress);
+};
+
 export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
   config,
   resetTrigger,
@@ -52,7 +68,10 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const PI2 = Math.PI * 2;
-  const INJECTION_STABILIZE_MS = 260;
+  const IMPORT_SHIELD_DURATION_MS = 10_000;
+  const IMPORT_SHIELD_RELEASE_MS = 5_000;
+  const FORCE_NORMALIZATION_NEIGHBOR_THRESHOLD = 32;
+  const MAX_INTERACTION_FORCE = 8;
   const FIELD_WIDTH = 1920;
   const FIELD_HEIGHT = 1080;
   const MIN_VIEW_ZOOM = 0.5;
@@ -98,7 +117,9 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
   // Interaction state
   const mouseRef = useRef({ x: 0, y: 0, isDown: false });
   const grabbedParticlesRef = useRef<{p: Particle, offsetX: number, offsetY: number}[]>([]);
-  const injectionProtectionUntilRef = useRef<WeakMap<Particle, number>>(new WeakMap());
+  const importShieldByParticleRef = useRef<WeakMap<Particle, ImportShieldState>>(new WeakMap());
+  const importShieldGroupsRef = useRef<Map<number, ImportShieldState>>(new Map());
+  const nextImportShieldGroupIdRef = useRef(0);
   const handOverlayRef = useRef<{ dataUrl: string; count: number } | null>(null);
   const bombWavesRef = useRef<Array<{ x: number; y: number; startAt: number }>>([]);
   const [isCameraMode, setIsCameraMode] = useState(false);
@@ -182,6 +203,10 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
 
       let dx = p.x - centerX;
       let dy = p.y - centerY;
+      if (dx > FIELD_WIDTH / 2) dx -= FIELD_WIDTH;
+      else if (dx < -FIELD_WIDTH / 2) dx += FIELD_WIDTH;
+      if (dy > FIELD_HEIGHT / 2) dy -= FIELD_HEIGHT;
+      else if (dy < -FIELD_HEIGHT / 2) dy += FIELD_HEIGHT;
       let distSq = dx * dx + dy * dy;
 
       if (distSq >= exclusionRadiusSq) continue;
@@ -201,13 +226,26 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
 
       p.x = centerX + nx * targetRadius;
       p.y = centerY + ny * targetRadius;
+      if (p.x < 0) p.x += FIELD_WIDTH;
+      else if (p.x >= FIELD_WIDTH) p.x -= FIELD_WIDTH;
+      if (p.y < 0) p.y += FIELD_HEIGHT;
+      else if (p.y >= FIELD_HEIGHT) p.y -= FIELD_HEIGHT;
       p.vx *= 0.25;
       p.vy *= 0.25;
     }
 
-    const protectUntil = performance.now() + INJECTION_STABILIZE_MS;
+    const shieldStartedAt = performance.now();
+    const shieldState = {
+      groupId: ++nextImportShieldGroupIdRef.current,
+      transitionStartsAt: shieldStartedAt + IMPORT_SHIELD_DURATION_MS,
+      expiresAt: shieldStartedAt + IMPORT_SHIELD_DURATION_MS + IMPORT_SHIELD_RELEASE_MS,
+      centerX,
+      centerY,
+      radius: exclusionRadius,
+    };
+    importShieldGroupsRef.current.set(shieldState.groupId, shieldState);
     for (const spawned of restored) {
-      injectionProtectionUntilRef.current.set(spawned, protectUntil);
+      importShieldByParticleRef.current.set(spawned, shieldState);
     }
 
     particlesRef.current = existing.concat(restored);
@@ -369,6 +407,10 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
     }
 
     const nowTime = performance.now();
+    for (const [groupId, shieldState] of importShieldGroupsRef.current) {
+      if (shieldState.expiresAt <= nowTime) importShieldGroupsRef.current.delete(groupId);
+    }
+    const hasActiveImportShields = importShieldGroupsRef.current.size > 0;
 
     // --- Tool Interactions ---
     // Allow tool interactions even when paused (except physics-heavy bombs/explosions if you want, but feed/hand should work)
@@ -494,18 +536,13 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
       if (p1.dead) continue;
       if (grabbedSet.has(p1)) continue;
 
-      const protectedUntil = injectionProtectionUntilRef.current.get(p1);
-      if (protectedUntil && protectedUntil > nowTime) {
-        p1.vx = 0;
-        p1.vy = 0;
-        continue;
-      }
-      if (protectedUntil && protectedUntil <= nowTime) {
-        injectionProtectionUntilRef.current.delete(p1);
-      }
+      const p1ImportShield = hasActiveImportShields ? importShieldByParticleRef.current.get(p1) : undefined;
+      const isP1ImportShielded = p1ImportShield !== undefined && p1ImportShield.expiresAt > nowTime;
+      const p1InteractionStrength = getImportInteractionStrength(p1ImportShield, nowTime);
 
       let fx = 0;
       let fy = 0;
+      let forceCount = 0;
       let isShielded = p1.clusterSize >= clusterThreshold && p1.energy > 0;
 
       let col = Math.floor(p1.x / cellSize);
@@ -522,7 +559,13 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
           while (curr !== -1) {
             if (i !== curr) {
               const p2 = particles[curr];
-              if (!p2.dead) {
+              const p2ImportShield = hasActiveImportShields ? importShieldByParticleRef.current.get(p2) : undefined;
+              const interactionStrength = Math.min(
+                p1InteractionStrength,
+                getImportInteractionStrength(p2ImportShield, nowTime)
+              );
+
+              if (!p2.dead && interactionStrength > 0) {
                 let dx = p2.x - p1.x;
                 let dy = p2.y - p1.y;
                 if (dx > halfWidth) dx -= worldWidth;
@@ -546,8 +589,12 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
                     f *= shieldFactor;
                   }
 
-                  fx += (f * dx) / d;
-                  fy += (f * dy) / d;
+                  f *= interactionStrength;
+                  if (f !== 0) {
+                    fx += (f * dx) / d;
+                    fy += (f * dy) / d;
+                    forceCount++;
+                  }
                 }
 
               }
@@ -555,6 +602,19 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
             curr = nexts[curr];
           }
         }
+      }
+
+      if (forceCount > FORCE_NORMALIZATION_NEIGHBOR_THRESHOLD) {
+        const normalization = Math.sqrt(FORCE_NORMALIZATION_NEIGHBOR_THRESHOLD / forceCount);
+        fx *= normalization;
+        fy *= normalization;
+      }
+
+      const forceMagnitude = Math.hypot(fx, fy);
+      if (forceMagnitude > MAX_INTERACTION_FORCE) {
+        const normalization = MAX_INTERACTION_FORCE / forceMagnitude;
+        fx *= normalization;
+        fy *= normalization;
       }
 
       p1.vx = (p1.vx + fx * timeScale) * frictionVal;
@@ -579,18 +639,64 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
       if (p1.y < 0) p1.y += worldHeight;
       else if (p1.y >= worldHeight) p1.y -= worldHeight;
 
-      if (isShielded) p1.energy -= energyDecay * timeScale;
+      if (hasActiveImportShields) {
+        for (const shieldState of importShieldGroupsRef.current.values()) {
+          if (shieldState.expiresAt <= nowTime) continue;
+
+          const isShieldMember =
+            isP1ImportShielded && p1ImportShield?.groupId === shieldState.groupId;
+          let dx = p1.x - shieldState.centerX;
+          let dy = p1.y - shieldState.centerY;
+          if (dx > worldWidth / 2) dx -= worldWidth;
+          else if (dx < -worldWidth / 2) dx += worldWidth;
+          if (dy > worldHeight / 2) dy -= worldHeight;
+          else if (dy < -worldHeight / 2) dy += worldHeight;
+
+          let distance = Math.hypot(dx, dy);
+          const boundaryRadius = isShieldMember
+            ? Math.max(0, shieldState.radius - 6)
+            : shieldState.radius + 2;
+          const crossedBoundary = isShieldMember
+            ? distance > boundaryRadius
+            : distance < boundaryRadius;
+          if (!crossedBoundary) continue;
+
+          if (distance < 0.0001) {
+            const angle = Math.random() * PI2;
+            dx = Math.cos(angle);
+            dy = Math.sin(angle);
+            distance = 1;
+          }
+
+          const nx = dx / distance;
+          const ny = dy / distance;
+          p1.x = shieldState.centerX + nx * boundaryRadius;
+          p1.y = shieldState.centerY + ny * boundaryRadius;
+          if (p1.x < 0) p1.x += worldWidth;
+          else if (p1.x >= worldWidth) p1.x -= worldWidth;
+          if (p1.y < 0) p1.y += worldHeight;
+          else if (p1.y >= worldHeight) p1.y -= worldHeight;
+
+          const radialVelocity = p1.vx * nx + p1.vy * ny;
+          if ((isShieldMember && radialVelocity > 0) || (!isShieldMember && radialVelocity < 0)) {
+            p1.vx -= radialVelocity * nx;
+            p1.vy -= radialVelocity * ny;
+          }
+        }
+      }
+
+      if (isShielded) p1.energy -= energyDecay * timeScale * p1InteractionStrength;
 
       let speedSq = p1.vx * p1.vx + p1.vy * p1.vy;
-      if (speedSq > 2 && Math.random() < 0.05 * timeScale) {
+      if (speedSq > 2 && Math.random() < 0.05 * timeScale * p1InteractionStrength) {
         if (foods.length < 2000) foods.push({ x: p1.x, y: p1.y, value: 5, createdAt: nowTime });
-        p1.energy -= 1 * timeScale;
+        p1.energy -= 1 * timeScale * p1InteractionStrength;
       }
 
       if (isShielded && p1.energy > 80 && particles.length < maxParticles) {
-        if (Math.random() < reproductionChance * timeScale) {
-          p1.energy -= 40 * timeScale;
-          particles.push({
+        if (Math.random() < reproductionChance * timeScale * p1InteractionStrength) {
+          p1.energy -= 40 * timeScale * p1InteractionStrength;
+          const offspring: Particle = {
             x: p1.x + random(-5, 5),
             y: p1.y + random(-5, 5),
             vx: -p1.vx,
@@ -599,11 +705,15 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
             clusterSize: 0,
             energy: 40,
             dead: false
-          });
+          };
+          particles.push(offspring);
+          if (isP1ImportShielded && p1ImportShield) {
+            importShieldByParticleRef.current.set(offspring, p1ImportShield);
+          }
         }
       }
 
-      if (p1.energy < -30) {
+      if (p1.energy < -30 && !isP1ImportShielded) {
         if (foods.length < 2000) foods.push({ x: p1.x, y: p1.y, value: 40, createdAt: nowTime });
         p1.dead = true; // Mark as dead instead of splicing immediately
       }
@@ -672,6 +782,8 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
   const drawEntities = useCallback((ctx: CanvasRenderingContext2D) => {
     const particles = particlesRef.current;
     const foods = foodRef.current;
+    const nowTime = performance.now();
+    const hasActiveImportShields = importShieldGroupsRef.current.size > 0;
     const { clusterThreshold } = configRef.current;
     const grabbedSet = new Set(grabbedParticlesRef.current.map(({ p }) => p));
 
@@ -683,6 +795,26 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
       ctx.beginPath();
       ctx.arc(f.x, f.y, size, 0, PI2);
       ctx.fill();
+    }
+
+    if (hasActiveImportShields) {
+      const pulse = 0.5 + 0.5 * Math.sin(nowTime * 0.008);
+      for (const shieldState of importShieldGroupsRef.current.values()) {
+        if (shieldState.expiresAt <= nowTime) continue;
+        const remaining = Math.min(1, (shieldState.expiresAt - nowTime) / 1000);
+        const visibility = 1 - getImportInteractionStrength(shieldState, nowTime) * 0.75;
+        ctx.save();
+        ctx.fillStyle = `rgba(34, 211, 238, ${(0.025 + pulse * 0.025) * visibility})`;
+        ctx.strokeStyle = `rgba(103, 232, 249, ${(0.35 + pulse * 0.35) * visibility * remaining})`;
+        ctx.lineWidth = 2;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = 'rgba(103, 232, 249, 0.7)';
+        ctx.beginPath();
+        ctx.arc(shieldState.centerX, shieldState.centerY, shieldState.radius, 0, PI2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // Draw Particles (Optimized rendering)

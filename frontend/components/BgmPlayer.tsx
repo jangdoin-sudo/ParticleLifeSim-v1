@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { UiIcons } from './UiIcons';
 import { AudioTrack } from '../types';
 import { DEFAULT_PLAYLIST } from '../constants';
 
@@ -288,9 +289,7 @@ export const BgmPlayer: React.FC<BgmPlayerProps> = ({ isOpen, autoPlayInit, isSi
         {/* Header */}
         <div className="flex justify-between items-center">
           <h3 className="text-sm font-bold text-slate-200 flex items-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 text-blue-400">
-              <path fillRule="evenodd" d="M19.362 2.561a1.125 1.125 0 011.138 1.013v12.32A4.492 4.492 0 0115.75 21h-7.5a4.492 4.492 0 01-4.75-5.096V8.687c0-.616.48-1.124 1.09-1.15 3.136-.13 6.24-.54 9.273-1.213.453-.1.837-.42.986-.858.15-.44.04-.93-.28-1.26a1.125 1.125 0 011.293-1.645zM15.75 16.5a2.25 2.25 0 100 4.5 2.25 2.25 0 000-4.5zM8.25 16.5a2.25 2.25 0 100 4.5 2.25 2.25 0 000-4.5z" clipRule="evenodd" />
-            </svg>
+            <UiIcons.MusicHeader className="w-4 h-4 text-blue-400" />
             BGM Player
           </h3>
           <button 
@@ -320,40 +319,27 @@ export const BgmPlayer: React.FC<BgmPlayerProps> = ({ isOpen, autoPlayInit, isSi
           
           <div className="flex items-center justify-center gap-4">
             <button onClick={playPrev} className="p-2 text-slate-400 hover:text-white transition-colors rounded-full hover:bg-slate-700">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
-                <path d="M8.4 6.25a.75.75 0 011.2.55v2.438l4.55-3.033a.75.75 0 011.1.62v6.35a.75.75 0 01-1.1.62l-4.55-3.032V13.2a.75.75 0 01-1.2.55l-5.5-3.666a.75.75 0 010-1.248l5.5-3.666z" />
-              </svg>
+              <UiIcons.PreviousTrack className="w-5 h-5" />
             </button>
             
             <button onClick={togglePlay} className="p-3 bg-blue-600 text-white rounded-full hover:bg-blue-500 transition-colors shadow-md shadow-blue-900/50 flex items-center justify-center">
               {isLoading ? (
-                <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
+                <UiIcons.Loading className="animate-spin h-5 w-5 text-white" />
               ) : isPlaying ? (
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
-                  <path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z" />
-                </svg>
+                <UiIcons.PauseTrack className="w-5 h-5" />
               ) : (
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5 ml-0.5">
-                  <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
-                </svg>
+                <UiIcons.PlayTrack className="w-5 h-5 ml-0.5" />
               )}
             </button>
 
             <button onClick={playNext} className="p-2 text-slate-400 hover:text-white transition-colors rounded-full hover:bg-slate-700">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
-                <path d="M11.6 6.25a.75.75 0 00-1.2.55v2.438L5.85 6.205a.75.75 0 00-1.1.62v6.35a.75.75 0 001.1.62l4.55-3.032V13.2a.75.75 0 001.2.55l5.5-3.666a.75.75 0 000-1.248l-5.5-3.666z" />
-              </svg>
+              <UiIcons.NextTrack className="w-5 h-5" />
             </button>
           </div>
           
           <div className="flex items-center justify-between pt-2 border-t border-slate-700/50">
             <div className="flex items-center gap-2 w-1/2">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-slate-400">
-                <path d="M10 3.75a.75.75 0 00-1.264-.546L4.703 7H3.167a.75.75 0 00-.7.7v4.6a.75.75 0 00.7.7h1.535l4.033 3.796A.75.75 0 0010 16.25V3.75zM13.657 5.657a.75.75 0 00-1.061 1.061 5.5 5.5 0 010 7.778.75.75 0 201.06-1.06 4 4 0 000-5.656z" />
-              </svg>
+              <UiIcons.Volume className="w-4 h-4 text-slate-400" />
               <input 
                 type="range" 
                 min="0" max="1" step="0.01" 
@@ -395,9 +381,7 @@ export const BgmPlayer: React.FC<BgmPlayerProps> = ({ isOpen, autoPlayInit, isSi
                   title="Remove track"
                   aria-label={`Remove ${track.name}`}
                 >
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
-                    <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
-                  </svg>
+                  <UiIcons.RemoveTrack className="w-4 h-4" />
                 </button>
               </div>
             ))

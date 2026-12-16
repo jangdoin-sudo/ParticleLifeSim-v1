@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { UiIcons } from './UiIcons';
 import { Advertisement } from '../types';
 import { ENABLE_ADS } from '../constants';
 
@@ -96,9 +97,7 @@ export const AdBanner: React.FC<AdBannerProps> = ({ ads, trigger }) => {
           className="absolute top-1 right-1 w-6 h-6 bg-black/60 hover:bg-black/90 text-white rounded-full flex items-center justify-center z-10 opacity-0 group-hover:opacity-100 transition-opacity"
           title="Close ad"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3 h-3">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
+          <UiIcons.Close className="w-3 h-3" />
         </button>
         
         {/* Ad image (supports GIF) */}

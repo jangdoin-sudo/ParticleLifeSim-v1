@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { UiIcons } from './UiIcons';
 import { ContainerItem, ContainerSaveData } from '../types';
 
 interface ContainerProps {
@@ -11,6 +12,7 @@ interface ContainerProps {
 	onLoadSlots: (slots: Array<ContainerItem | null>, fileName: string) => void;
 	onSave?: () => void;
 	loadedFileName: string;
+	releaseCooldownUntil: number;
 	onDropZoneChange?: (rect: { left: number; top: number; right: number; bottom: number } | null) => void;
 }
 
@@ -36,6 +38,7 @@ export const Container: React.FC<ContainerProps> = ({
 	onLoadSlots,
 	onSave,
 	loadedFileName,
+	releaseCooldownUntil,
 	onDropZoneChange,
 }) => {
 	const panelRef = useRef<HTMLDivElement>(null);
@@ -43,8 +46,24 @@ export const Container: React.FC<ContainerProps> = ({
 	const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
 	const [saveFileName, setSaveFileName] = useState(getDefaultFileName());
 	const [isExpanded, setIsExpanded] = useState(false);
+	const [currentTime, setCurrentTime] = useState(Date.now());
 
 	const occupiedCount = useMemo(() => slots.filter(Boolean).length, [slots]);
+	const remainingCooldownSeconds = Math.ceil(Math.max(0, releaseCooldownUntil - currentTime) / 1000);
+	const isReleaseCoolingDown = remainingCooldownSeconds > 0;
+
+	useEffect(() => {
+		const now = Date.now();
+		setCurrentTime(now);
+		if (releaseCooldownUntil <= now) return;
+
+		const interval = window.setInterval(() => {
+			const currentTime = Date.now();
+			setCurrentTime(currentTime);
+			if (currentTime >= releaseCooldownUntil) window.clearInterval(interval);
+		}, 250);
+		return () => window.clearInterval(interval);
+	}, [releaseCooldownUntil]);
 
 	useEffect(() => {
 		if (!onDropZoneChange) return;
@@ -153,13 +172,9 @@ export const Container: React.FC<ContainerProps> = ({
 							title={isExpanded ? 'Collapse' : 'Expand'}
 						>
 							{isExpanded ? (
-								<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
-									<path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
-								</svg>
+								<UiIcons.Collapse className="w-4 h-4" />
 							) : (
-								<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
-									<path strokeLinecap="round" strokeLinejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
-								</svg>
+								<UiIcons.Expand className="w-4 h-4" />
 							)}
 						</button>
 						<div className="text-[15px] font-black text-blue-400 uppercase tracking-widest">
@@ -170,9 +185,7 @@ export const Container: React.FC<ContainerProps> = ({
 							className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-slate-700/50 text-slate-400 hover:text-white transition-colors"
 							title="Close"
 						>
-							<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
-								<path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-							</svg>
+							<UiIcons.Close className="w-4 h-4" />
 						</button>
 					</div>
 
@@ -183,12 +196,12 @@ export const Container: React.FC<ContainerProps> = ({
 								key={`slot-${index}`}
 								className={`h-24 rounded-lg border p-1.5 text-[10px] relative overflow-hidden transition-transform duration-150 ${
 									slot
-										? 'bg-slate-900/70 border-blue-500/50 text-slate-200 cursor-pointer active:scale-95'
+										? `bg-slate-900/70 border-blue-500/50 text-slate-200 ${isReleaseCoolingDown ? 'cursor-not-allowed' : 'cursor-pointer active:scale-95'}`
 										: 'bg-slate-900/40 border-slate-700 text-slate-500'
 								}`}
 								draggable={Boolean(slot)}
 								onClick={() => {
-									if (slot) onReleaseSlot(index);
+									if (slot && !isReleaseCoolingDown) onReleaseSlot(index);
 								}}
 								onDragStart={(e) => {
 									if (!slot) return;
@@ -224,9 +237,7 @@ export const Container: React.FC<ContainerProps> = ({
 											className="absolute top-1 right-1 z-30 w-5 h-5 rounded-full bg-slate-700/95 hover:bg-slate-600 text-slate-100 flex items-center justify-center shadow-xl border border-slate-500"
 											title="Delete"
 										>
-											<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3 h-3">
-												<path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-											</svg>
+											<UiIcons.Close className="w-3 h-3" />
 										</button>
 
 										<div className="absolute top-1.5 left-1.5 right-7 z-10">
@@ -234,8 +245,10 @@ export const Container: React.FC<ContainerProps> = ({
 											<div className="text-slate-200">{slot.particles.length} particles</div>
 										</div>
 
-										<div className="absolute bottom-1 left-1 right-1 z-10 text-[10px] text-slate-200 text-center bg-slate-900/45 rounded px-1 py-0.5">
-											Click to send
+										<div className={`absolute bottom-1 left-1 right-1 z-10 text-[10px] text-center rounded px-1 py-0.5 ${
+											isReleaseCoolingDown ? 'text-cyan-100 bg-cyan-950/85' : 'text-slate-200 bg-slate-900/45'
+										}`}>
+											{isReleaseCoolingDown ? `Available in ${remainingCooldownSeconds}s` : 'Click to send'}
 										</div>
 									</>
 								) : (

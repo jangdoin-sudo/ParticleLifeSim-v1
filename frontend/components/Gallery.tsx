@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { UiIcons } from './UiIcons';
 import { Snapshot } from '../types';
 
 interface GalleryProps {
@@ -75,9 +76,7 @@ export const Gallery: React.FC<GalleryProps> = ({ snapshots, isOpen, onClose, on
           title="Close gallery"
           aria-label="Close gallery"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-5 w-5">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6L6 18" />
-          </svg>
+          <UiIcons.CloseGallery className="h-5 w-5" />
         </button>
       </div>
 
@@ -104,9 +103,7 @@ export const Gallery: React.FC<GalleryProps> = ({ snapshots, isOpen, onClose, on
                     title="Previous photo"
                     aria-label="Previous photo"
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-6 w-6">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="m15 18-6-6 6-6" />
-                    </svg>
+                    <UiIcons.PreviousPhoto className="h-6 w-6" />
                   </button>
                   <button
                     type="button"
@@ -115,9 +112,7 @@ export const Gallery: React.FC<GalleryProps> = ({ snapshots, isOpen, onClose, on
                     title="Next photo"
                     aria-label="Next photo"
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-6 w-6">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="m9 18 6-6-6-6" />
-                    </svg>
+                    <UiIcons.NextPhoto className="h-6 w-6" />
                   </button>
                 </>
               )}
@@ -148,9 +143,7 @@ export const Gallery: React.FC<GalleryProps> = ({ snapshots, isOpen, onClose, on
           </div>
         ) : snapshots.length === 0 ? (
           <div className="text-slate-500 w-full h-full text-center flex flex-col items-center justify-center gap-3">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-12 h-12 opacity-50">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
-            </svg>
+            <UiIcons.EmptyGallery className="w-12 h-12 opacity-50" />
             <span>No photos yet. Use the camera tool to capture your ecosystem.</span>
           </div>
         ) : (
@@ -190,9 +183,7 @@ export const Gallery: React.FC<GalleryProps> = ({ snapshots, isOpen, onClose, on
                     }`}
                     title="Delete"
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
+                    <UiIcons.Close className="w-4 h-4" />
                   </button>
 
                   {/* Overlay & Download Button (Visible only when selected) */}
@@ -209,9 +200,7 @@ export const Gallery: React.FC<GalleryProps> = ({ snapshots, isOpen, onClose, on
                       }}
                       className="text-white font-medium bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded-full text-xs shadow-lg flex items-center gap-1.5 transition-transform hover:scale-105 active:scale-95"
                     >
-                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                      </svg>
+                      <UiIcons.Download className="w-3.5 h-3.5" />
                       Download
                     </button>
                   </div>

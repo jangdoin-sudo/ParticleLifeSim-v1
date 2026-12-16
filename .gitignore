@@ -1,1 +1,9 @@
 node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+firebase-config.json
+!firebase-config.json.example
+frontend/public/firebase-config.json
+frontend/dist/firebase-config.json
