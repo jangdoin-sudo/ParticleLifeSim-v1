@@ -5,6 +5,8 @@ A modularized React implementation of a Particle Life simulation using Canvas an
 ![Version](https://img.shields.io/badge/version-1.4.7-blue.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
+🌐 **[Live Demo](https://jangdoin-sudo.github.io/ParticleLifeSim-v1/)** | 📖 **[Deployment Guide](./DEPLOYMENT.md)** | 🚀 **[GitHub Pages Setup](./GITHUB_PAGES_SETUP.md)**
+
 ## ✨ Features
 
 - **Interactive Particle Simulation**: Real-time particle physics simulation with customizable rules
@@ -15,6 +17,7 @@ A modularized React implementation of a Particle Life simulation using Canvas an
 - **Control Panel**: Easy-to-use controls for simulation parameters
 - **Background Music**: Optional BGM player for ambient experience
 - **Gallery View**: Browse and load pre-configured simulation states
+- **Automatic Deployment**: GitHub Actions CI/CD for automatic GitHub Pages deployment
 
 ## 🚀 Quick Start
 
@@ -69,10 +72,37 @@ docker build -t particle-life-sim .
 docker run -p 3000:3000 -p 5173:5173 particle-life-sim
 ```
 
+## 🌐 GitHub Pages Deployment
+
+This project includes automatic GitHub Pages deployment via GitHub Actions.
+
+### Quick Setup
+
+1. **GitHub Settings** → **Pages** → Select "Deploy from a branch"
+2. **Wait for deployment** (GitHub Actions automatically handles build & deploy)
+3. **Access your site**: `https://yourusername.github.io/ParticleLifeSim-v1/`
+
+### How It Works
+
+- **Trigger**: Every push to `main` branch
+- **Build**: Automatically builds frontend
+- **Deploy**: Deploys to `gh-pages` branch
+- **Result**: Live on GitHub Pages in 2-3 minutes
+
+For detailed setup instructions, see [GITHUB_PAGES_SETUP.md](./GITHUB_PAGES_SETUP.md)
+
+**Workflows:**
+- 🚀 `deploy.yml` - Automatic GitHub Pages deployment
+- 🧪 `build-test.yml` - Build verification on PR/push
+
 ## 📁 Project Structure
 
 ```
 ParticleLifeSim/
+├── .github/
+│   └── workflows/               # GitHub Actions CI/CD
+│       ├── deploy.yml           # Automatic GitHub Pages deployment
+│       └── build-test.yml       # Build verification
 ├── frontend/                    # React + Vite application
 │   ├── components/
 │   │   ├── SimulationCanvas.tsx # Main particle simulation canvas
