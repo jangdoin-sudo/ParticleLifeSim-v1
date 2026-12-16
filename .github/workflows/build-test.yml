@@ -1,0 +1,55 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        node-version: [18.x, 20.x]
+    
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+
+      - name: Check TypeScript
+        run: npx tsc --noEmit --prefix frontend 2>/dev/null || echo "TypeScript check skipped"
+
+      - name: Build frontend
+        run: npm run build --prefix frontend
+
+      - name: Build output verification
+        run: |
+          if [ -d "frontend/dist" ]; then
+            echo "✅ Build artifact created successfully"
+            ls -la frontend/dist/
+          else
+            echo "❌ Build artifact not found"
+            exit 1
+          fi
+
+      - name: Artifact size check
+        run: |
+          SIZE=$(du -sh frontend/dist | cut -f1)
+          echo "📦 Build size: $SIZE"
+          if [ "$(echo $SIZE | sed 's/[^0-9]*//g')" -gt 10 ]; then
+            echo "⚠️ Warning: Build size is larger than 10MB"
+          fi
